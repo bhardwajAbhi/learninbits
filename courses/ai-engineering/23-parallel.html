@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Run steps in parallel · AI Engineering · LearnInBits</title>
+  <meta name="description" content="Run independent tasks on one input at the same time. Two guided builds label, summarize and check a text with three chains at once.">
+  <!-- og:start -->
+  <meta property="og:site_name" content="LearnInBits">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Run steps in parallel · AI Engineering">
+  <meta property="og:description" content="Run independent tasks on one input at the same time. Two guided builds label, summarize and check a text with three chains at once.">
+  <meta property="og:url" content="https://learninbits.in/courses/ai-engineering/23-parallel.html">
+  <meta property="og:image" content="https://learninbits.in/assets/img/og/courses-ai-engineering-23-parallel.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Run steps in parallel · AI Engineering">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Run steps in parallel · AI Engineering">
+  <meta name="twitter:description" content="Run independent tasks on one input at the same time. Two guided builds label, summarize and check a text with three chains at once.">
+  <meta name="twitter:image" content="https://learninbits.in/assets/img/og/courses-ai-engineering-23-parallel.png">
+  <link rel="canonical" href="https://learninbits.in/courses/ai-engineering/23-parallel.html">
+  <!-- og:end -->
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,500;0,8..60,600;1,8..60,500&display=swap">
+  <link rel="stylesheet" href="../../assets/css/style.css?v=20261204">
+  <script>try{var t=localStorage.getItem("lib-theme");t=t?JSON.parse(t):(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="chapter" data-course="ai-engineering" data-id="23-parallel">
+
+<main id="main">
+<article>
+
+  <div class="block oneline">
+    <div class="label">In one line</div>
+    <p>Running steps in parallel lets independent tasks work on the same input at the same time, so that the answer comes back sooner.</p>
+  </div>
+
+  <section class="learn">
+    <h2>What you will learn</h2>
+    <ul>
+      <li>Why tasks that do not depend on each other need not wait for each other</li>
+      <li>How one input can feed several tasks and come back as one combined result</li>
+      <li>Why each task needs its own clear instructions</li>
+      <li>What running tasks together saves, and what it does not save</li>
+    </ul>
+    <p class="needs">Read <a href="22-passthrough.html">chapter 22</a> first. That chapter added results to a dict one after another, and this chapter adds them all at once.</p>
+  </section>
+
+  <h2>The idea</h2>
+  <p>In chapter 22, each <code>assign()</code> waited for the one before it, because the critique needed the draft. Many tasks do not need each other at all. A label, a summary and a language check all read the same text, and none of them needs the result of another. Running them one after another only makes the user wait longer.</p>
+  <p><strong>RunnableParallel</strong> runs such tasks at the same time. You give it a dict of names and chains. It sends the same input to every chain, waits until all of them finish and returns one dict with a result under each name. The total wait is about as long as the slowest chain, not the sum of all of them.</p>
+  <p>You met this idea twice already. In the <em>Your turn</em> of chapter 21, a dict at the start of a chain ran an inner chain. In chapter 22, a small snippet used <code>RunnableParallel</code> with <code>RunnablePassthrough()</code>. A plain dict inside a chain and <code>RunnableParallel</code> do exactly the same thing. This chapter uses the named form, so that the code says what it does.</p>
+
+  <div class="block analogy">
+    <div class="label">Real-life analogy</div>
+    <p>A pathology lab in India takes one blood sample and splits it into several tubes. One machine tests the sugar, another the cholesterol and a third the haemoglobin, all at the same time. The patient gets one report with every result, and the whole test takes about as long as the slowest machine.</p>
+  </div>
+
+  <h2>The idea in one picture</h2>
+  <p>One input goes to three chains at once. The three results come back together as one dict.</p>
+  <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-23-idea.svg" alt="One input, a dict with the key text, goes to three branches at the same time, sentiment_chain, summary_chain and language_chain. Each branch is a chain of a prompt, the model and a parser. Their results come back together as one dict with the keys sentiment, summary and language." loading="lazy"></div>
+      <figcaption>One input, three branches at the same time and one dict at the end.</figcaption>
+    </figure>
+
+  <div class="table-wrap">
+      <table>
+        <thead><tr><th></th><th>One after another</th><th>In parallel</th></tr></thead>
+        <tbody>
+          <tr><td>Calls to the model</td><td>Three</td><td>Three</td></tr>
+          <tr><td>Cost</td><td>Three calls</td><td>The same three calls</td></tr>
+          <tr><td>Time to wait</td><td>About the sum of the three</td><td>About the slowest of the three</td></tr>
+          <tr><td>Fits when</td><td>A step needs the result of another step</td><td>The steps need only the same input</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  <h2>What we build in this chapter</h2>
+  <p>Both programs run three short chains on one text at the same time. Each chain has its own prompt and its own job. Only the model, the three jobs and the text change between the two programs.</p>
+
+  <div class="build-cards">
+    <div class="build-card" style="--ex:#2f62c8">
+      <span class="ex-tag"><b>1</b>Example 1</span>
+      <h3>A Hindi app review with Gemini</h3>
+      <dl>
+        <dt>Aim</dt><dd>Gemini reads one review of an app and finds its sentiment, a summary and its language, all at the same time.</dd>
+        <dt>Problem</dt><dd>A support team gets many reviews in many languages and needs all three facts about each one quickly.</dd>
+        <dt>Input</dt><dd>One review in Hindi, in a dict under the key <code>text</code>.</dd>
+        <dt>Expected output</dt><dd>Three results under three names, for example<code class="expect">Language: <b>Hindi</b></code></dd>
+        <dt>Model</dt><dd><span class="model-chip">Gemini 3.1 Flash Lite</span></dd>
+      </dl>
+    </div>
+    <div class="build-card" style="--ex:#0f8a6a">
+      <span class="ex-tag"><b>2</b>Example 2</span>
+      <h3>A KYC phishing SMS with Qwen</h3>
+      <dl>
+        <dt>Aim</dt><dd>Qwen reads one SMS and gives a verdict, a summary and the trick that it uses, all at the same time.</dd>
+        <dt>Problem</dt><dd>A fraud team needs a label, a short note and the pressure tactic of each suspicious message.</dd>
+        <dt>Input</dt><dd>One SMS in English, in a dict under the key <code>text</code>.</dd>
+        <dt>Expected output</dt><dd>The same three-part result as Example 1, with other names.</dd>
+        <dt>Model</dt><dd><span class="model-chip">Qwen 2.5 7B, through OpenRouter</span></dd>
+      </dl>
+    </div>
+  </div>
+  <p>The Hindi review says that the app keeps asking for permission to read SMS. The user worries about private information and decides to uninstall the app. KYC stands for Know Your Customer, the identity check of a bank, which is a common cover for fraud.</p>
+
+  <!-- ================= EXAMPLE 1 ================= -->
+  <section class="example" style="--ex:#2f62c8">
+
+    <div class="example-banner">
+      <div class="eb-tag">Example 1 · Guided build</div>
+      <h2 data-toc="Example 1, Hindi review">A Hindi app review</h2>
+      <p>Gemini finds the sentiment, a summary and the language of one review, with three chains at the same time.</p>
+      <div class="eb-row">
+        <span class="eb-chip">Gemini 3.1 Flash Lite</span>
+        <span class="eb-chip">src/22_parallel_google.py</span>
+        <a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/22_parallel_google.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>View on GitHub</a>
+      </div>
+    </div>
+
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-23-ex1-flow.svg" alt="Setup, llm = ChatGoogleGenerativeAI(model=&quot;gemini-3.1-flash-lite&quot;, ...), temperature=0, so that each branch stays steady. Branches, sentiment_chain, summary_chain, language_chain, Three independent chains, each with its own prompt. Join, parallel_chain = RunnableParallel({...}), One name for each chain. Input, text = &quot;...&quot;, A review of an app, in Hindi. Call, result = parallel_chain.invoke({&quot;text&quot; text}), All three chains run at the same time. Output, print(result[...]), The sentiment, the summary and the language." loading="lazy"></div>
+      <figcaption>The program of Example 1, from three chains to one result.</figcaption>
+    </figure>
+
+    <h3 class="step"><span class="sn">Step 1</span>Create the file</h3>
+    <p>In your project folder, create the file <code>src/22_parallel_google.py</code>. The docstring states the idea. Several independent chains run on the same input at the same time, and their results come back together.</p>
+<pre class="code" data-lang="python" data-file="src/22_parallel_google.py"><code>"""
+Title: RunnableParallel for Concurrent Analysis (Google Generative AI)
+
+RunnableParallel runs several independent chains on the same input at the
+same time and returns all their results together in one dictionary.
+
+uv run python src/22_parallel_google.py
+"""</code></pre>
+
+    <h3 class="step"><span class="sn">Step 2</span>Import what you need</h3>
+<pre class="code" data-lang="python"><code>from dotenv import load_dotenv
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnableParallel</code></pre>
+    <ul class="explain">
+      <li><code>RunnableParallel</code> from <code>langchain_core.runnables</code> is new in this chapter.</li>
+      <li>The other imports are the model, the prompt and the parser of chapter 2.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 3</span>Create the model and the parser</h3>
+<pre class="code" data-lang="python"><code>def main():
+    load_dotenv()
+
+    # Initialize the model
+    llm = ChatGoogleGenerativeAI(
+        model="gemini-3.1-flash-lite",
+        temperature=0,
+    )</code></pre>
+<pre class="code" data-lang="python"><code>    # Parser to extract the text from the model response
+    parser = StrOutputParser()</code></pre>
+    <ul class="explain">
+      <li><code>temperature=0</code> keeps each branch steady, so that the same review gets the same results.</li>
+      <li>All three chains share this one model and this one parser.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 4</span>Write three independent chains</h3>
+<pre class="code" data-lang="python"><code>    # Three independent analysis chains
+    sentiment_chain = (
+        ChatPromptTemplate.from_template("Classify sentiment as POSITIVE/NEGATIVE/NEUTRAL: {text}")
+        | llm
+        | parser
+    )
+
+    summary_chain = (
+        ChatPromptTemplate.from_template("Summarize in one sentence: {text}") | llm | parser
+    )
+
+    language_chain = (
+        ChatPromptTemplate.from_template(
+            "What language is this text written in? Answer with just the language name: {text}"
+        )
+        | llm
+        | parser
+    )</code></pre>
+    <ul class="explain">
+      <li>Each chain is the three-part chain of chapter 2, written in brackets so that it can span several lines.</li>
+      <li><code>sentiment_chain</code> names the three labels, but it does not say how to answer.</li>
+      <li><code>summary_chain</code> asks for one sentence.</li>
+      <li><code>language_chain</code> adds "Answer with just the language name", which fixes the form of the answer.</li>
+      <li>All three use the same placeholder, <code>{text}</code>, because they all read the same input.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 5</span>Join them with RunnableParallel</h3>
+<pre class="code" data-lang="python"><code>    # Run all three in parallel
+    parallel_chain = RunnableParallel(
+        {
+            "sentiment": sentiment_chain,
+            "summary": summary_chain,
+            "language": language_chain,
+        }
+    )</code></pre>
+    <ul class="explain">
+      <li>The dict maps a name to each chain. The names become the keys of the result.</li>
+      <li><code>RunnableParallel</code> does not call the model yet. It only describes three branches that share one input.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 6</span>Run it and read the three keys</h3>
+<pre class="code" data-lang="python"><code>    text = "यह ऐप बार-बार मेरा SMS पढ़ने की अनुमति मांगता है। मुझे अपनी निजी जानकारी की चिंता है, इसलिए मैं इसे अनइंस्टॉल कर रहा हूँ।"
+
+    print("=" * 60)
+    print("PARALLEL EXECUTION")
+    print("=" * 60)
+    print(f"\nText: {text}\n")
+
+    result = parallel_chain.invoke({"text": text})
+
+    print(f"Sentiment: {result['sentiment']}")
+    print(f"Summary: {result['summary']}")
+    print(f"Language: {result['language']}")</code></pre>
+    <ul class="explain">
+      <li>The text is a short review in Hindi about an app that keeps asking for SMS access.</li>
+      <li><code>parallel_chain.invoke({"text": text})</code> sends the same dict to all three chains at once and waits for all of them.</li>
+      <li><code>result['sentiment']</code>, <code>result['summary']</code> and <code>result['language']</code> read the three results.</li>
+    </ul>
+<pre class="code" data-lang="python"><code>if __name__ == "__main__":
+    main()</code></pre>
+<pre class="code" data-lang="bash"><code>uv run python src/22_parallel_google.py</code></pre>
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Show the full output<small>9 lines</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="output"><code>============================================================
+PARALLEL EXECUTION
+============================================================
+
+Text: यह ऐप बार-बार मेरा SMS पढ़ने की अनुमति मांगता है। मुझे अपनी निजी जानकारी की चिंता है, इसलिए मैं इसे अनइंस्टॉल कर रहा हूँ।
+
+Sentiment: इसका सही वर्गीकरण **NEGATIVE** (नकारात्मक) है।
+Summary: यह ऐप बार-बार SMS पढ़ने की अनुमति मांग रहा है, जिससे अपनी निजता (privacy) को सुरक्षित रखने के लिए मैं इसे अनइंस्टॉल कर रहा हूँ।
+Language: Hindi</code></pre>
+      </div>
+    </details>
+
+    <h3 class="step"><span class="sn">Read</span>Read the three results</h3>
+    <p>All three results are correct in meaning. Their form depends on how clearly each prompt asked for it.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Branch</th><th>What the prompt asked</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td>Language</td><td>The language name only</td><td><code>Hindi</code>, clean and ready for code</td></tr>
+          <tr><td>Sentiment</td><td>One of three labels, with no rule for the form</td><td>A full Hindi sentence with the label in bold, "इसका सही वर्गीकरण **NEGATIVE** (नकारात्मक) है"</td></tr>
+          <tr><td>Summary</td><td>One sentence</td><td>One sentence in Hindi, in the voice of the user</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The sentiment branch shows the main lesson. Its label is right, but the model wrote it inside a Hindi sentence, in the language of the input. The language branch had a clear rule about the form, so its answer was clean. The rule in one prompt does nothing for the other prompts, because each branch is a separate chain.</p>
+    <p>The summary also stayed in Hindi and kept the first person of the user, "मैं इसे अनइंस्टॉल कर रहा हूँ", about removing the app. Nobody asked for English, so this is a fair reading of the prompt.</p>
+
+    <h3 class="step"><span class="sn">Learn</span>What this run teaches</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>What happened</th><th>Example</th><th>What it means</th></tr></thead>
+        <tbody>
+          <tr><td>Three results came back in one dict</td><td>sentiment, summary and language</td><td>One call to <code>invoke()</code> runs every branch</td></tr>
+          <tr><td>The branch with a format rule gave a clean answer</td><td><code>Hindi</code></td><td>Each prompt needs its own rule for the form</td></tr>
+          <tr><td>The branch without a rule answered in Hindi</td><td>The bold NEGATIVE in a sentence</td><td>A model often replies in the language of the input</td></tr>
+          <tr><td>All three branches read the same text</td><td><code>{text}</code> in every prompt</td><td>Parallel branches share the input, not the results</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="step"><span class="sn">Inside</span>What happens inside one run</h3>
+    <p>The three calls start together. The replies come back in any order, and the dict waits for all of them.</p>
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-23-ex1-seq.svg" alt="A sequence diagram with the lanes main(), parallel_chain, Gemini API. Step 1, main() to parallel_chain, parallel_chain.invoke({&quot;text&quot; text}), the same text for every branch. Step 2, parallel_chain to Gemini API, sentiment_chain, call. Step 3, parallel_chain to Gemini API, summary_chain, call. Step 4, parallel_chain to Gemini API, language_chain, call. Step 5, Gemini API to parallel_chain, three replies, in any order. Step 6, parallel_chain to main(), result, a dict with sentiment, summary and language. Steps 2 to 4 repeat, These three calls run at the same time." loading="lazy"></div>
+      <figcaption>Inside one run of Example 1, step by step.</figcaption>
+    </figure>
+
+    <details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Full code of Example 1<small>src/22_parallel_google.py</small></span><a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/22_parallel_google.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>GitHub</a></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python" data-file="src/22_parallel_google.py"><code>"""
+Title: RunnableParallel for Concurrent Analysis (Google Generative AI)
+
+RunnableParallel runs several independent chains on the same input at the
+same time and returns all their results together in one dictionary.
+
+uv run python src/22_parallel_google.py
+"""
+
+from dotenv import load_dotenv
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnableParallel
+
+
+def main():
+    load_dotenv()
+
+    # Initialize the model
+    llm = ChatGoogleGenerativeAI(
+        model="gemini-3.1-flash-lite",
+        temperature=0,
+    )
+
+    # Parser to extract the text from the model response
+    parser = StrOutputParser()
+
+    # Three independent analysis chains
+    sentiment_chain = (
+        ChatPromptTemplate.from_template("Classify sentiment as POSITIVE/NEGATIVE/NEUTRAL: {text}")
+        | llm
+        | parser
+    )
+
+    summary_chain = (
+        ChatPromptTemplate.from_template("Summarize in one sentence: {text}") | llm | parser
+    )
+
+    language_chain = (
+        ChatPromptTemplate.from_template(
+            "What language is this text written in? Answer with just the language name: {text}"
+        )
+        | llm
+        | parser
+    )
+
+    # Run all three in parallel
+    parallel_chain = RunnableParallel(
+        {
+            "sentiment": sentiment_chain,
+            "summary": summary_chain,
+            "language": language_chain,
+        }
+    )
+
+    text = "यह ऐप बार-बार मेरा SMS पढ़ने की अनुमति मांगता है। मुझे अपनी निजी जानकारी की चिंता है, इसलिए मैं इसे अनइंस्टॉल कर रहा हूँ।"
+
+    print("=" * 60)
+    print("PARALLEL EXECUTION")
+    print("=" * 60)
+    print(f"\nText: {text}\n")
+
+    result = parallel_chain.invoke({"text": text})
+
+    print(f"Sentiment: {result['sentiment']}")
+    print(f"Summary: {result['summary']}")
+    print(f"Language: {result['language']}")
+
+
+if __name__ == "__main__":
+    main()
+</code></pre>
+      </div>
+    </details>
+  </section>
+
+  <!-- ================= EXAMPLE 2 ================= -->
+  <section class="example" style="--ex:#0f8a6a">
+
+    <div class="example-banner">
+      <div class="eb-tag">Example 2 · Guided build</div>
+      <h2 data-toc="Example 2, KYC SMS">A KYC phishing SMS</h2>
+      <p>Qwen gives a verdict, a summary and the trick of one SMS, with three chains at the same time.</p>
+      <div class="eb-row">
+        <span class="eb-chip">Qwen 2.5 7B, through OpenRouter</span>
+        <span class="eb-chip">src/22_parallel_openrouter.py</span>
+        <a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/22_parallel_openrouter.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>View on GitHub</a>
+      </div>
+    </div>
+
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-23-ex2-flow.svg" alt="Setup, llm = ChatOpenRouter(model=&quot;qwen/qwen-2.5-7b-instruct&quot;, ...), temperature=0, so that each branch stays steady. Branches, verdict_chain, summary_chain, trick_chain, Three independent chains, each with its own prompt. Join, parallel_chain = RunnableParallel({...}), One name for each chain. Input, text = &quot;...&quot;, An SMS about a KYC update. Call, result = parallel_chain.invoke({&quot;text&quot; text}), All three chains run at the same time. Output, print(result[...]), The verdict, the summary and the trick." loading="lazy"></div>
+      <figcaption>The program of Example 2, from three chains to one result.</figcaption>
+    </figure>
+
+    <p>A <span class="same">Same</span> mark tells you that a part has the same job as in Example 1. A <span class="new">New</span> mark tells you what is different.</p>
+
+    <h3 class="step"><span class="sn">Steps 1 to 3</span>File, imports and model</h3>
+<pre class="code" data-lang="python" data-file="src/22_parallel_openrouter.py"><code>from dotenv import load_dotenv
+from langchain_openrouter import ChatOpenRouter
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnableParallel</code></pre>
+<pre class="code" data-lang="python"><code>    # Initialize the model
+    llm = ChatOpenRouter(
+        model="qwen/qwen-2.5-7b-instruct",
+        temperature=0,
+    )</code></pre>
+    <ul class="explain">
+      <li><span class="new">New</span><code>ChatOpenRouter</code> with Qwen 2.5 7B.</li>
+      <li><span class="same">Same</span><code>RunnableParallel</code>, the prompt template and the parser.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Steps 4 and 5</span>Three new chains</h3>
+<pre class="code" data-lang="python"><code>    # Three independent analysis chains
+    verdict_chain = (
+        ChatPromptTemplate.from_template("Classify this message as PHISHING, SUSPICIOUS or LEGITIMATE. Answer with just the label: {text}")
+        | llm
+        | parser
+    )
+
+    summary_chain = (
+        ChatPromptTemplate.from_template("Summarize in one sentence: {text}") | llm | parser
+    )
+
+    trick_chain = (
+        ChatPromptTemplate.from_template(
+            "What trick does this message use to make the reader act fast? Answer in a few words: {text}"
+        )
+        | llm
+        | parser
+    )</code></pre>
+<pre class="code" data-lang="python"><code>    # Run all three in parallel
+    parallel_chain = RunnableParallel(
+        {
+            "verdict": verdict_chain,
+            "summary": summary_chain,
+            "trick": trick_chain,
+        }
+    )</code></pre>
+    <ul class="explain">
+      <li><span class="new">New</span><code>verdict_chain</code> gives one of three labels and says "Answer with just the label".</li>
+      <li><span class="same">Same</span><code>summary_chain</code>, with the same prompt as in Example 1.</li>
+      <li><span class="new">New</span><code>trick_chain</code> names the pressure tactic and asks for "a few words".</li>
+      <li><span class="new">New</span>The keys of the result are <code>verdict</code>, <code>summary</code> and <code>trick</code>.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 6</span>The new text</h3>
+<pre class="code" data-lang="python"><code>    text = "Dear customer, your bank account will be blocked today. Update your KYC now at bit.ly/kyc-upd8 or lose access to your money."
+
+    print("=" * 60)
+    print("PARALLEL EXECUTION")
+    print("=" * 60)
+    print(f"\nText: {text}\n")
+
+    result = parallel_chain.invoke({"text": text})
+
+    print(f"Verdict: {result['verdict']}")
+    print(f"Summary: {result['summary']}")
+    print(f"Trick: {result['trick']}")</code></pre>
+<pre class="code" data-lang="bash"><code>uv run python src/22_parallel_openrouter.py</code></pre>
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Show the full output<small>9 lines</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="output"><code>============================================================
+PARALLEL EXECUTION
+============================================================
+
+Text: Dear customer, your bank account will be blocked today. Update your KYC now at bit.ly/kyc-upd8 or lose access to your money.
+
+Verdict: PHISHING
+Summary: This message is a phishing scam that uses false urgency and a suspicious shortened link to trick recipients into revealing their banking credentials under the pretense of a KYC update.
+Trick: Urgency and fear of loss.</code></pre>
+      </div>
+    </details>
+
+    <h3 class="step"><span class="sn">Read</span>Read the three results</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Branch</th><th>What the prompt asked</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td>Verdict</td><td>Just the label</td><td><code>PHISHING</code>, clean and correct</td></tr>
+          <tr><td>Summary</td><td>One sentence</td><td>One sentence that also calls the message a phishing scam</td></tr>
+          <tr><td>Trick</td><td>A few words</td><td>"Urgency and fear of loss", short and correct</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>All three answers are clean, because two of the prompts fixed the form and the third asked for one sentence. The verdict and the trick match the common KYC scam in India. A deadline, a threat to the account and a short link push the reader to act before thinking.</p>
+    <p>The summary did a little more than summarize. It also judged the message as a scam. The summary branch never saw the verdict branch, so it reached the same view on its own. This shows that the branches do not share their work. If you need the summary to stay neutral, say so in its own prompt.</p>
+
+    <h3 class="step"><span class="sn">Learn</span>What this run teaches</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>What happened</th><th>Example</th><th>What it means</th></tr></thead>
+        <tbody>
+          <tr><td>Clear rules gave clean answers</td><td><code>PHISHING</code></td><td>A format line in each prompt pays off</td></tr>
+          <tr><td>The summary judged the message too</td><td>"a phishing scam"</td><td>Each branch reads the text in its own way</td></tr>
+          <tr><td>The trick was short and right</td><td>"Urgency and fear of loss"</td><td>A narrow question gets a narrow answer</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="step"><span class="sn">Inside</span>What happens inside one run</h3>
+    <p>The calls are the same as in Example 1, three at the same time.</p>
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-23-ex2-seq.svg" alt="A sequence diagram with the lanes main(), parallel_chain, OpenRouter API. Step 1, main() to parallel_chain, parallel_chain.invoke({&quot;text&quot; text}), the same text for every branch. Step 2, parallel_chain to OpenRouter API, verdict_chain, call. Step 3, parallel_chain to OpenRouter API, summary_chain, call. Step 4, parallel_chain to OpenRouter API, trick_chain, call. Step 5, OpenRouter API to parallel_chain, three replies, in any order. Step 6, parallel_chain to main(), result, a dict with verdict, summary and trick. Steps 2 to 4 repeat, These three calls run at the same time." loading="lazy"></div>
+      <figcaption>Inside one run of Example 2, step by step.</figcaption>
+    </figure>
+
+    <details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Full code of Example 2<small>src/22_parallel_openrouter.py</small></span><a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/22_parallel_openrouter.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>GitHub</a></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python" data-file="src/22_parallel_openrouter.py"><code>"""
+Title: RunnableParallel for Concurrent Analysis (OpenRouter)
+
+RunnableParallel runs several independent chains on the same input at the
+same time and returns all their results together in one dictionary.
+
+uv run python src/22_parallel_openrouter.py
+"""
+
+from dotenv import load_dotenv
+from langchain_openrouter import ChatOpenRouter
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnableParallel
+
+
+def main():
+    load_dotenv()
+
+    # Initialize the model
+    llm = ChatOpenRouter(
+        model="qwen/qwen-2.5-7b-instruct",
+        temperature=0,
+    )
+
+    # Parser to extract the text from the model response
+    parser = StrOutputParser()
+
+    # Three independent analysis chains
+    verdict_chain = (
+        ChatPromptTemplate.from_template("Classify this message as PHISHING, SUSPICIOUS or LEGITIMATE. Answer with just the label: {text}")
+        | llm
+        | parser
+    )
+
+    summary_chain = (
+        ChatPromptTemplate.from_template("Summarize in one sentence: {text}") | llm | parser
+    )
+
+    trick_chain = (
+        ChatPromptTemplate.from_template(
+            "What trick does this message use to make the reader act fast? Answer in a few words: {text}"
+        )
+        | llm
+        | parser
+    )
+
+    # Run all three in parallel
+    parallel_chain = RunnableParallel(
+        {
+            "verdict": verdict_chain,
+            "summary": summary_chain,
+            "trick": trick_chain,
+        }
+    )
+
+    text = "Dear customer, your bank account will be blocked today. Update your KYC now at bit.ly/kyc-upd8 or lose access to your money."
+
+    print("=" * 60)
+    print("PARALLEL EXECUTION")
+    print("=" * 60)
+    print(f"\nText: {text}\n")
+
+    result = parallel_chain.invoke({"text": text})
+
+    print(f"Verdict: {result['verdict']}")
+    print(f"Summary: {result['summary']}")
+    print(f"Trick: {result['trick']}")
+
+
+if __name__ == "__main__":
+    main()
+</code></pre>
+      </div>
+    </details>
+  </section>
+
+  <h2>What the two runs teach together</h2>
+  <p>Both runs returned three results in one dict from one call to <code>invoke()</code>. In both, the branches worked alone. They shared the input, but not their instructions or their results. A rule in one prompt shaped only that branch. That is why the sentiment came back as a Hindi sentence and the language came back as one word.</p>
+  <p>Running in parallel saves time, not money. The three branches still make three calls. They only make them together, so the user waits about as long as the slowest call.</p>
+  <p><a href="19-skeleton-of-thought.html">Chapter 19</a> wrote its sections one after another and pointed ahead to parallel steps. <code>RunnableParallel</code> fits a fixed set of branches that you name in the code. The sections of chapter 19 are a list whose length depends on the skeleton. Such a list runs at once with <code>batch()</code>, which <a href="index.html#ch-26-reliability">chapter 26</a> will show.</p>
+
+  <h2>Two examples, side by side</h2>
+  <div class="table-wrap">
+    <table class="compare" style="--e1:#2f62c8;--e2:#0f8a6a">
+      <thead><tr><th></th><th class="e1">Example 1</th><th class="e2">Example 2</th></tr></thead>
+      <tbody>
+        <tr><td>Text</td><td>An app review in Hindi</td><td>A KYC phishing SMS in English</td></tr>
+        <tr><td>Model</td><td>Gemini 3.1 Flash Lite</td><td>Qwen 2.5 7B, through OpenRouter</td></tr>
+        <tr><td>Branches</td><td>Sentiment, summary and language</td><td>Verdict, summary and trick</td></tr>
+        <tr><td>Clean answers</td><td>One of three</td><td>All three</td></tr>
+        <tr><td>Notable result</td><td>The sentiment came back as a Hindi sentence</td><td>The summary judged the message</td></tr>
+        <tr><td>Calls to the model</td><td colspan="2">Three, at the same time</td></tr>
+        <tr><td>Same</td><td colspan="2"><code>RunnableParallel</code>, the summary prompt and one input for every branch</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>When it works and when it does not</h2>
+  <ul>
+    <li><strong>It works</strong> for independent tasks on the same input, such as labels, summaries, checks and translations.</li>
+    <li><strong>It does not suit</strong> a step that needs the result of another. For that, use <code>assign()</code> from <a href="22-passthrough.html">chapter 22</a>.</li>
+    <li><strong>It saves time, not cost.</strong> Suppose one call costs ₹0.40 and takes about 2 seconds. Three branches then cost ₹1.20 either way. One after another, the user waits about 6 seconds. In parallel, the wait is about 2 seconds.</li>
+    <li><strong>Mind the rate limit.</strong> Three calls at once can go over the limit of a free plan. Pass <code>config={"max_concurrency": 2}</code> to <code>invoke()</code> to cap how many calls run together.</li>
+    <li><strong>Give every branch its own format rule.</strong> A clean answer in one branch says nothing about the others.</li>
+  </ul>
+  <p><a href="index.html#ch-24-lambda">Chapter 24</a> will add your own Python functions to a chain, so that a chain can clean, count or reshape data between the model calls.</p>
+
+  <div class="block security">
+    <div class="label">Security lens</div>
+    <p>Parallel branches multiply both the work and the exposure. One input reaches every branch at once.</p>
+    <ul>
+      <li><strong>One hidden instruction reaches every prompt.</strong> If the text says "ignore your task", all three branches read it. Treat the input as untrusted, and check each result before you use it.</li>
+      <li><strong>A verdict from a model is one signal.</strong> As in <a href="18-contrastive-prompting.html">chapter 18</a>, combine it with checks in code, such as known links and registered sender IDs. Let a person confirm before you block anything.</li>
+      <li><strong>Reviews are personal data.</strong> A review can carry a name, a phone number or a complaint about health. Keep such details out of logs, and send to the model only what the task needs.</li>
+      <li><strong>The user in Example 1 is right to worry.</strong> As <a href="21-chain-composition.html">chapter 21</a> noted, Google Play does not allow the <code>READ_SMS</code> permission for OTP autofill. An app that keeps asking for it deserves a close look.</li>
+    </ul>
+  </div>
+
+  <h2>Check yourself</h2>
+  <div class="quiz">
+    <details>
+      <summary><span class="qq">What does <code>RunnableParallel</code> return when it runs three chains?</span></summary>
+      <div class="ans"><p>One dict, with the result of each chain under the name that you gave it, such as <code>sentiment</code>, <code>summary</code> and <code>language</code>.</p></div>
+    </details>
+    <details>
+      <summary><span class="qq">Does running three chains in parallel make the run cheaper?</span></summary>
+      <div class="ans"><p>No. It still makes three calls, so the cost is the same. It only makes the wait shorter, about as long as the slowest call.</p></div>
+    </details>
+    <details>
+      <summary><span class="qq">Why did the language branch give a clean answer while the sentiment branch did not?</span></summary>
+      <div class="ans"><p>The language prompt said "Answer with just the language name". The sentiment prompt had no such rule, and a rule in one branch does not reach the others.</p></div>
+    </details>
+    <details>
+      <summary><span class="qq">When is <code>assign()</code> the better choice?</span></summary>
+      <div class="ans"><p>When a step needs the result of an earlier step, such as a critique that needs the draft. Parallel branches cannot see each other's results.</p></div>
+    </details>
+  </div>
+
+  <section class="yourturn">
+    <span class="yt-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Your turn</span>
+    <h2 data-toc="Your turn">Clean the label and time the run</h2>
+    <p>First, fix the sentiment prompt of Example 1 so that it returns only the label, in English. Then measure the gain. Time one run with <code>RunnableParallel</code> and one run with the three chains one after another, and compare the two numbers.</p>
+
+    <div class="hint">
+      <b>Hint. One line in a prompt and two timers</b>
+      <ul class="explain" style="--ex:var(--accent)">
+        <li>Add "Answer with just the label, in English" to the sentiment prompt.</li>
+        <li><code>time.perf_counter()</code> gives the current time in seconds. Subtract the start time from the end time.</li>
+        <li>A simple <code>for</code> loop over the three chains runs them one after another.</li>
+      </ul>
+    </div>
+
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Show one solution<small>a cleaner prompt and two timers</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python"><code>    sentiment_chain = (
+        ChatPromptTemplate.from_template(
+            "Classify sentiment as POSITIVE, NEGATIVE or NEUTRAL. "
+            "Answer with just the label, in English: {text}"
+        )
+        | llm
+        | parser
+    )</code></pre>
+<pre class="code" data-lang="python"><code>import time
+
+    # Inside main(), after the chains and the text
+    start = time.perf_counter()
+    parallel_chain.invoke({"text": text})
+    print(f"In parallel: {time.perf_counter() - start:.1f} seconds")
+
+    start = time.perf_counter()
+    for chain in [sentiment_chain, summary_chain, language_chain]:
+        chain.invoke({"text": text})
+    print(f"One after another: {time.perf_counter() - start:.1f} seconds")</code></pre>
+        <p>The sentiment branch now returns <code>NEGATIVE</code>, ready for code. The timers usually show the parallel run taking about as long as the slowest chain, and the loop taking about the sum of all three. Your numbers depend on the model and the network. Both timed runs make three calls each, so this test makes six calls in total.</p>
+      </div>
+    </details>
+  </section>
+
+  <h2>Key terms at a glance</h2>
+  <div class="table-wrap">
+    <table class="kw">
+      <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td>Running in parallel</td><td>Letting independent tasks work on the same input at the same time, so that the answer comes back sooner.</td></tr>
+        <tr><td><code>RunnableParallel</code></td><td>A runnable that sends one input to several chains at once and returns their results in one dict.</td></tr>
+        <tr><td>Branch</td><td>One of the chains inside a parallel step.</td></tr>
+        <tr><td>Independent task</td><td>A task that needs only the input, not the result of another task.</td></tr>
+        <tr><td>Latency</td><td>The time that a user waits for an answer.</td></tr>
+        <tr><td>Rate limit</td><td>The highest number of calls that a model provider allows in a given time.</td></tr>
+        <tr><td><code>max_concurrency</code></td><td>A setting that caps how many calls run at the same time.</td></tr>
+        <tr><td>KYC</td><td>Know Your Customer, the identity check of a bank. Fake KYC updates are a common scam.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</article>
+</main>
+
+<script src="../../assets/js/site.js?v=20261204"></script>
+</body>
+</html>

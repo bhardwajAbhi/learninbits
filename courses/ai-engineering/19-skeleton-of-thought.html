@@ -1,0 +1,1058 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Skeleton of thought · AI Engineering · LearnInBits</title>
+  <meta name="description" content="Let a model plan the main points of a long answer first and then write each point. Two guided builds turn a writing task into a full article.">
+  <!-- og:start -->
+  <meta property="og:site_name" content="LearnInBits">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Skeleton of thought · AI Engineering">
+  <meta property="og:description" content="Let a model plan the main points of a long answer first and then write each point. Two guided builds turn a writing task into a full article.">
+  <meta property="og:url" content="https://learninbits.in/courses/ai-engineering/19-skeleton-of-thought.html">
+  <meta property="og:image" content="https://learninbits.in/assets/img/og/courses-ai-engineering-19-skeleton-of-thought.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Skeleton of thought · AI Engineering">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Skeleton of thought · AI Engineering">
+  <meta name="twitter:description" content="Let a model plan the main points of a long answer first and then write each point. Two guided builds turn a writing task into a full article.">
+  <meta name="twitter:image" content="https://learninbits.in/assets/img/og/courses-ai-engineering-19-skeleton-of-thought.png">
+  <link rel="canonical" href="https://learninbits.in/courses/ai-engineering/19-skeleton-of-thought.html">
+  <!-- og:end -->
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,500;0,8..60,600;1,8..60,500&display=swap">
+  <link rel="stylesheet" href="../../assets/css/style.css?v=20261204">
+  <script>try{var t=localStorage.getItem("lib-theme");t=t?JSON.parse(t):(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="chapter" data-course="ai-engineering" data-id="19-skeleton-of-thought">
+
+<main id="main">
+<article>
+
+  <div class="block oneline">
+    <div class="label">In one line</div>
+    <p>Skeleton of thought makes the model answer the way people write, first the main points and then the details of each point.</p>
+  </div>
+
+  <section class="learn">
+    <h2>What you will learn</h2>
+    <ul>
+      <li>Why it helps to plan the main points before writing a long answer</li>
+      <li>How separate prompts share the work, such as one prompt that plans and another that writes</li>
+      <li>How your code picks up the parts of a model's reply, and why that step needs care</li>
+      <li>How a final step that joins the parts can improve the result, or spoil it</li>
+      <li>When the method fits a task, and how it can also save time</li>
+    </ul>
+    <p class="needs">Read <a href="12-least-to-most.html">chapter 12</a> first. That chapter split a hard problem into parts, and this chapter splits a long piece of writing.</p>
+  </section>
+
+  <h2>The idea</h2>
+  <p>A long answer written in one go can wander. The model starts with one point, drifts into the next, repeats an idea or runs short of space before the last point. People rarely write a long piece that way. They first note the main points and then write each one out.</p>
+  <p><strong>Skeleton of thought</strong> gives the model the same habit. The model first lists the main points of the answer, which is the skeleton. Then it writes each point in a separate call, with the whole skeleton in view. Last, one more call joins the parts into one piece of writing.</p>
+  <p>The method comes from the paper <a href="https://arxiv.org/abs/2307.15337">"Skeleton-of-Thought"</a> by Xuefei Ning and colleagues, from 2023. Their main aim was speed. The points of a skeleton do not depend on each other, so a program can write all of them at the same time. The paper showed clear speed gains across 12 models, a simple idea with a real effect. The code of this chapter writes the points one after another. <a href="23-parallel.html">Chapter 23</a> will run fixed steps in parallel, and <a href="index.html#ch-26-reliability">chapter 26</a> will run a whole list of calls at once.</p>
+
+  <div class="block analogy">
+    <div class="label">Real-life analogy</div>
+    <p>A student in a board exam gets a ten-mark question. Before she writes, she notes the main points in the margin, such as the definition, two examples and a diagram. Then she writes one paragraph for each point. The list in the margin makes sure that no point is missing and that the answer follows a clear order.</p>
+  </div>
+
+  <h2>The idea in one picture</h2>
+  <p>Three steps turn one task into one article. The middle step runs once for each point.</p>
+  <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-19-idea.svg" alt="A long task goes through three steps. First, the skeleton lists the main points. Second, each point is written in full, with one call for each point, and every expand call sees the whole skeleton. Third, the join step makes one article with an introduction, transitions and a conclusion." loading="lazy"></div>
+      <figcaption>Skeleton, expand and join. Every expand call sees the whole skeleton.</figcaption>
+    </figure>
+
+  <div class="table-wrap">
+      <table>
+        <thead><tr><th></th><th>Least-to-most (chapter 12)</th><th>Skeleton of thought (this chapter)</th></tr></thead>
+        <tbody>
+          <tr><td>What gets split</td><td>A problem into subproblems</td><td>A long answer into main points</td></tr>
+          <tr><td>Do the parts depend on each other</td><td>Yes, each part uses the earlier results</td><td>No, each point stands on its own</td></tr>
+          <tr><td>Calls to the model</td><td>Two</td><td>One for the skeleton, one for each point and one to join</td></tr>
+          <tr><td>Best for</td><td>A problem whose steps build on each other</td><td>Long writing with separate parts</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  <h2>What we build in this chapter</h2>
+  <p>Both programs use the same three prompts and the same function. Each program writes one article for Android developers. Only the model and the writing task change between the two programs.</p>
+
+  <div class="build-cards">
+    <div class="build-card" style="--ex:#2f62c8">
+      <span class="ex-tag"><b>1</b>Example 1</span>
+      <h3>A DPDP consent article with Gemini</h3>
+      <dl>
+        <dt>Aim</dt><dd>Gemini writes an article on how an Android app asks for, records and honors consent under the DPDP Act.</dd>
+        <dt>Problem</dt><dd>The topic is long and has several separate parts, from the notice to the rights of users.</dd>
+        <dt>Input</dt><dd>One writing task in plain text.</dd>
+        <dt>Expected output</dt><dd>The skeleton, one line for each section that the program expands and the final article, for example<code class="expect"><b>FINAL ARTICLE</b>:</code></dd>
+        <dt>Model</dt><dd><span class="model-chip">Gemini 3.1 Flash Lite</span></dd>
+      </dl>
+    </div>
+    <div class="build-card" style="--ex:#0f8a6a">
+      <span class="ex-tag"><b>2</b>Example 2</span>
+      <h3>An HTTPS and pinning article with Qwen</h3>
+      <dl>
+        <dt>Aim</dt><dd>Qwen writes an article on how an Android app protects its network traffic with HTTPS and certificate pinning.</dd>
+        <dt>Problem</dt><dd>The topic covers threats, settings, code and operations, so it needs a clear order.</dd>
+        <dt>Input</dt><dd>One writing task in plain text.</dd>
+        <dt>Expected output</dt><dd>The same three parts as Example 1.</dd>
+        <dt>Model</dt><dd><span class="model-chip">Qwen 2.5 7B, through OpenRouter</span></dd>
+      </dl>
+    </div>
+  </div>
+  <p>DPDP stands for the Digital Personal Data Protection Act of India, from 2023. HTTPS encrypts the traffic between an app and its server, so that nobody on the way can read or change it.</p>
+
+  <!-- ================= EXAMPLE 1 ================= -->
+  <section class="example" style="--ex:#2f62c8">
+
+    <div class="example-banner">
+      <div class="eb-tag">Example 1 · Guided build</div>
+      <h2 data-toc="Example 1, a DPDP article">A DPDP consent article for Android developers</h2>
+      <p>Gemini plans an article on consent under the DPDP Act, writes each section and joins them into one article.</p>
+      <div class="eb-row">
+        <span class="eb-chip">Gemini 3.1 Flash Lite</span>
+        <span class="eb-chip">src/18_skeleton_of_thought_google.py</span>
+        <a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/18_skeleton_of_thought_google.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>View on GitHub</a>
+      </div>
+    </div>
+
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-19-ex1-flow.svg" alt="Setup, llm = ChatGoogleGenerativeAI(model=&quot;gemini-3.1-flash-lite&quot;, ...), temperature=0, so that the outline and the sections stay steady. Input, task = (...), An article on consent under the DPDP Act, for Android developers. Skeleton, skeleton_chain.invoke({&quot;task&quot; task}), A numbered outline of four to six sections. Parse, for line in skeleton.split(&quot;\n&quot;), Keeps only the lines that start with a number. Expand, expand_chain.invoke({..., &quot;section&quot; section}), Two or three paragraphs for one section. Join, combine_chain.invoke({...}), One article with an introduction and a conclusion. Output, print(article), The final article. A loop goes back from stage 5 to stage 5, next section." loading="lazy"></div>
+      <figcaption>The program of Example 1, from the task to the final article.</figcaption>
+    </figure>
+
+    <h3 class="step"><span class="sn">Step 1</span>Create the file</h3>
+    <p>In your project folder, create the file <code>src/18_skeleton_of_thought_google.py</code>. The docstring names the three steps. Its last sentence gives the reason behind them. A plan made first keeps long writing in order.</p>
+<pre class="code" data-lang="python" data-file="src/18_skeleton_of_thought_google.py"><code>"""
+Title: Skeleton of Thought Prompting (Google Generative AI)
+
+Skeleton of thought writes a short outline first, then expands each section
+of the outline on its own, and finally joins the sections into one article.
+Planning the structure first keeps long writing organized.
+
+uv run python src/18_skeleton_of_thought_google.py
+"""</code></pre>
+
+    <h3 class="step"><span class="sn">Step 2</span>Import what you need</h3>
+<pre class="code" data-lang="python"><code>from dotenv import load_dotenv
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser</code></pre>
+    <ul class="explain">
+      <li><code>load_dotenv</code> reads your API key from the <code>.env</code> file, as in every chapter.</li>
+      <li><code>ChatGoogleGenerativeAI</code>, <code>ChatPromptTemplate</code> and <code>StrOutputParser</code> are the model, the prompt and the parser of chapter 2.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 3</span>Create the model and the parser</h3>
+<pre class="code" data-lang="python"><code>def main():
+    load_dotenv()
+
+    # Initialize the model
+    llm = ChatGoogleGenerativeAI(
+        model="gemini-3.1-flash-lite",
+        temperature=0,
+    )</code></pre>
+<pre class="code" data-lang="python"><code>    # Parser to extract the text from the model response
+    parser = StrOutputParser()</code></pre>
+    <ul class="explain">
+      <li><code>temperature=0</code> makes the model pick its most likely words, so that the outline and the sections stay steady from run to run.</li>
+      <li><code>StrOutputParser</code> turns each reply into plain text, so that your code can split it and pass it on.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 4</span>Write the prompt for the skeleton</h3>
+<pre class="code" data-lang="python"><code>    # Step 1 prompt: generate the skeleton
+    skeleton_prompt = ChatPromptTemplate.from_template("""
+        Create a structured outline for the following writing task.
+        Include 4-6 main sections with brief descriptions of what each should cover.
+
+        TASK: {task}
+
+        OUTLINE:
+        1. [Section Title]: [Brief description of content]
+        2. [Section Title]: [Brief description of content]
+        ...
+    """)</code></pre>
+    <ul class="explain">
+      <li>"Include 4-6 main sections" sets the size of the plan. Too few sections give a thin article, and too many make it long and costly.</li>
+      <li>"with brief descriptions" asks for one line about each section, so that each later call knows what its section covers.</li>
+      <li>The lines under OUTLINE show the shape of the answer, a number, a title and a description. The model copies this shape, which helps the code to find the sections later.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 5</span>Write the prompt that expands one section</h3>
+<pre class="code" data-lang="python"><code>    # Step 2 prompt: expand one section
+    expand_prompt = ChatPromptTemplate.from_template("""
+        Write the content for this section of an article.
+
+        ARTICLE TOPIC: {task}
+
+        FULL OUTLINE:
+        {skeleton}
+
+        SECTION TO EXPAND: {section}
+
+        Write 2-3 paragraphs for this section only. Be specific and substantive.
+    """)</code></pre>
+    <ul class="explain">
+      <li>The prompt gets the task, the full outline and one section. The full outline shows the model what the other sections cover, so that it does not repeat them.</li>
+      <li>"Write 2-3 paragraphs for this section only" sets the length and keeps the model inside its own section.</li>
+      <li>"Be specific and substantive" asks for real content, such as examples and steps, not general statements.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 6</span>Write the prompt that joins the sections</h3>
+<pre class="code" data-lang="python"><code>    # Step 3 prompt: combine the sections
+    combine_prompt = ChatPromptTemplate.from_template("""
+        Combine these sections into a cohesive article with smooth transitions.
+
+        TOPIC: {task}
+
+        SECTIONS:
+        {expanded_sections}
+
+        Create the final article with an introduction and conclusion.
+        Ensure smooth transitions between sections.
+    """)</code></pre>
+    <ul class="explain">
+      <li>The prompt gets all expanded sections at once and asks for one article.</li>
+      <li>"smooth transitions" and "an introduction and conclusion" ask for the parts that no single section can write, because each section saw only itself.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 7</span>Create the three chains</h3>
+<pre class="code" data-lang="python"><code>    # Create the three chains
+    skeleton_chain = skeleton_prompt | llm | parser
+    expand_chain = expand_prompt | llm | parser
+    combine_chain = combine_prompt | llm | parser</code></pre>
+    <ul class="explain">
+      <li>Each chain is the three-part chain of chapter 2, with its own prompt. All three share one model and one parser.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 8</span>Write the skeleton and find its sections</h3>
+    <p>The function <code>skeleton_of_thought()</code> runs the three steps in order. Its first part asks for the skeleton and picks out the sections.</p>
+<pre class="code" data-lang="python"><code>def skeleton_of_thought(task: str, skeleton_chain, expand_chain, combine_chain) -&gt; str:
+    """Generate long-form content using the skeleton-first approach."""
+
+    # Step 1: Generate the skeleton
+    skeleton = skeleton_chain.invoke({"task": task})
+    print("SKELETON:")
+    print(skeleton)
+    print("\n" + "=" * 60 + "\n")
+
+    # Parse the sections from the skeleton (lines that start with a number)
+    # Models often wrap titles in markdown like **1. Title**, so strip * and # first
+    sections = []
+    for line in skeleton.split("\n"):
+        line = line.strip().strip("*# ")
+        if line and line[0].isdigit():
+            sections.append(line)</code></pre>
+    <ul class="explain">
+      <li><code>skeleton_chain.invoke({"task": task})</code> returns the outline as one block of text.</li>
+      <li><code>skeleton.split("\n")</code> cuts the block into lines.</li>
+      <li><code>.strip("*# ")</code> removes stars, hash signs and spaces at both ends of each line. Models often write a title in bold, such as <code>**1. Title**</code>. The stars then hide the number.</li>
+      <li><code>line[0].isdigit()</code> keeps only the lines that start with a number. Each such line is one section, and every other line, such as a heading or an opening sentence, drops out.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 9</span>Expand each section</h3>
+<pre class="code" data-lang="python"><code>    # Step 2: Expand each section
+    expanded = []
+    for section in sections:
+        print(f"Expanding: {section[:50]}...")
+        content = expand_chain.invoke({"task": task, "skeleton": skeleton, "section": section})
+        expanded.append(f"## {section}\n\n{content}")
+
+    print("\n" + "=" * 60 + "\n")</code></pre>
+    <ul class="explain">
+      <li>The loop calls <code>expand_chain</code> once for each section, with the task, the whole skeleton and that one section.</li>
+      <li><code>f"## {section}\n\n{content}"</code> puts the title of the section above its text as a heading, so that the join step sees where each section starts.</li>
+      <li><code>section[:50]</code> prints only the first 50 characters of the title, so that you can follow the progress without a flood of text.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 10</span>Join the sections</h3>
+<pre class="code" data-lang="python"><code>    # Step 3: Combine the sections
+    final = combine_chain.invoke({"task": task, "expanded_sections": "\n\n---\n\n".join(expanded)})
+
+    return final</code></pre>
+    <ul class="explain">
+      <li><code>"\n\n---\n\n".join(expanded)</code> joins the sections into one text, with a line of three dashes between them. The dashes mark where one section ends and the next starts.</li>
+      <li><code>combine_chain</code> turns this text into the final article, which the function returns.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 11</span>Set the task and run it</h3>
+<pre class="code" data-lang="python"><code>    # A long-form writing task
+    task = (
+        "Write an article explaining how an Android app should ask for, record "
+        "and honor user consent under India's DPDP Act, 2023, for a developer audience"
+    )
+
+    print(f"TASK: {task}")
+    print("=" * 60 + "\n")
+
+    article = skeleton_of_thought(task, skeleton_chain, expand_chain, combine_chain)
+    print("FINAL ARTICLE:")
+    print(article)</code></pre>
+<pre class="code" data-lang="python"><code>if __name__ == "__main__":
+    main()</code></pre>
+<pre class="code" data-lang="bash"><code>uv run python src/18_skeleton_of_thought_google.py</code></pre>
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Show the full output<small>72 lines</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="output"><code>TASK: Write an article explaining how an Android app should ask for, record and honor user consent under India's DPDP Act, 2023, for a developer audience
+============================================================
+
+SKELETON:
+Here is a structured outline for an article tailored to Android developers regarding compliance with India’s Digital Personal Data Protection (DPDP) Act, 2023.
+
+### **Outline: Implementing DPDP Act Compliance in Android Applications**
+
+**1. Understanding the DPDP Act for Developers**
+*   Provide a high-level overview of the DPDP Act, focusing on the shift from "implied" to "explicit" consent. Define key terms like *Data Fiduciary* (the app owner) and *Data Principal* (the user), and explain why technical implementation is now a legal requirement rather than just a UX choice.
+
+**2. Designing Compliant Consent Requests (The "Notice" Requirement)**
+*   Explain the legal requirement to provide a "Notice" before or at the time of data collection. Detail how to design UI/UX flows that are clear, concise, and available in multiple languages (as required by the Act). Emphasize that consent must be "free, specific, informed, unconditional, and unambiguous."
+
+**3. Technical Implementation: Recording and Managing Consent**
+*   Discuss the backend and local storage architecture required to maintain a "Consent Ledger." Explain how to programmatically link specific data points (e.g., location, contacts) to a timestamped, version-controlled consent record. Include best practices for handling consent withdrawal (the "Right to Withdraw") via app settings.
+
+**4. Data Minimization and Purpose Limitation**
+*   Explain the technical constraints developers must implement to ensure data is only used for the specific purpose for which it was collected. Discuss how to use Android’s scoped storage and permission models to enforce "purpose limitation" and ensure that data is deleted or anonymized once the purpose is fulfilled.
+
+**5. Handling Data Principal Rights (Access, Correction, and Erasure)**
+*   Detail the technical workflows required to fulfill user requests under the Act. This includes building features that allow users to download their data (portability), request corrections, and trigger a "Right to Erasure" (the "Right to be Forgotten") that propagates across your databases and third-party SDKs.
+
+**6. Auditing, Logging, and Security Best Practices**
+*   Focus on the "Accountability" pillar of the Act. Outline how to implement robust logging for consent changes, perform regular security audits, and ensure that data processing is encrypted both in transit and at rest to meet the Act’s security standards.
+
+============================================================
+
+Expanding: 1. Understanding the DPDP Act for Developers...
+Expanding: 2. Designing Compliant Consent Requests (The "Noti...
+Expanding: 3. Technical Implementation: Recording and Managin...
+Expanding: 4. Data Minimization and Purpose Limitation...
+Expanding: 5. Handling Data Principal Rights (Access, Correct...
+Expanding: 6. Auditing, Logging, and Security Best Practices...
+
+============================================================
+
+FINAL ARTICLE:
+# Implementing the DPDP Act: A Developer’s Guide to Consent and Compliance
+
+The Digital Personal Data Protection (DPDP) Act, 2023, marks a paradigm shift in India’s digital landscape. For Android developers, this is more than a legal update; it is a fundamental architectural challenge. The Act moves the industry away from "implied" consent—often buried in opaque Terms of Service—toward a regime of explicit, granular, and verifiable authorization. As a **Data Fiduciary**, you are now responsible for ensuring that every byte of personal data collected is backed by a clear, legal mandate. This guide outlines how to transition your Android application from a "collect-all" mindset to a privacy-first, compliant architecture.
+
+### 1. Understanding the DPDP Act for Developers
+Under the DPDP Act, your app acts as the Data Fiduciary, while the user is the Data Principal. The Act mandates that consent must be free, specific, informed, unconditional, and unambiguous. For you, this means "I agree" checkboxes are no longer legally sufficient. Compliance is now a core architectural requirement, necessitating a move away from monolithic permission requests toward a modular, event-driven consent architecture. You are legally obligated to provide a "Notice" that informs the user of the data being collected and the purpose of processing, ideally in both English and any of the 22 languages specified in the Eighth Schedule of the Indian Constitution.
+
+### 2. Designing Compliant Consent Requests (The "Notice" Requirement)
+The "Notice" is a functional prerequisite for data collection. Before or at the time of collection, you must provide a clear, itemized notice detailing the personal data being collected and the specific purpose for that processing. To avoid "dark patterns," move away from "blanket" permissions. Instead, implement granular consent screens that map specific data points to their intended use cases (e.g., "We need your location to provide real-time delivery tracking").
+
+Leverage Android’s `ActivityResultContracts` or custom bottom sheets to trigger *just-in-time* requests. By requesting permissions only when a user engages with a specific feature, you ensure consent is "informed and specific." Furthermore, because the Act requires consent to be "unconditional," you must ensure that services are not contingent on unnecessary data collection. If a user denies a non-essential permission, your app should gracefully degrade functionality rather than locking the user out.
+
+### 3. Technical Implementation: Recording and Managing Consent
+To prove compliance, you must move beyond simple boolean flags and implement a robust "Consent Ledger." This ledger should be an immutable, version-controlled audit trail that links every data point to a specific, timestamped consent event. Your backend should generate a cryptographically signed record capturing the user’s ID, the purpose of processing, the version of the privacy notice accepted, and the timestamp.
+
+Managing the "Right to Withdraw" requires a centralized "Privacy Dashboard" within your app settings. When a user revokes consent, your system must trigger an event-driven workflow to propagate this change to all microservices and third-party SDKs. By treating consent as a dynamic, stateful object, you prevent "zombie" data processing and ensure your application remains compliant as user preferences evolve.
+
+### 4. Data Minimization and Purpose Limitation
+The principle of "purpose limitation" dictates that you may only process data for the specific purpose for which consent was granted. Architecturally, this requires "Data Tagging," where every data point is metadata-linked to a `consent_id` and a `purpose_code`. Enforce these constraints at the API layer to ensure that location data collected for "Delivery" cannot be repurposed for "Ad Targeting."
+
+Furthermore, leverage Android’s Scoped Storage and implement automated data lifecycle policies—such as Time-To-Live (TTL) indices—to ensure that once a purpose is fulfilled, the data is purged or anonymized. By treating data as a liability that expires rather than an asset to be hoarded, you align your infrastructure with the Act’s mandate to retain data only as long as necessary.
+
+### 5. Handling Data Principal Rights (Access, Correction, and Erasure)
+The DPDP Act grants users the right to access, correct, and erase their data. This requires a "Request Orchestration" workflow. When a user requests their data, your system must aggregate information from primary databases, caches, logs, and third-party SDKs, providing it in a machine-readable format like JSON.
+
+The "Right to Erasure" requires a cascading deletion strategy. When a user triggers an erasure request, your backend must propagate this command across your entire ecosystem, including third-party partners. Use "Data Deletion Webhooks" to notify external SDKs that the user has withdrawn consent, ensuring their data is purged across the entire supply chain.
+
+### 6. Auditing, Logging, and Security Best Practices
+Finally, the "Accountability" pillar mandates that you maintain a verifiable trail of compliance. Your Consent Audit Log should be stored in a write-once-read-many (WORM) environment to prevent tampering. Beyond logging, enforce rigorous security standards: use TLS 1.3 for data in transit and AES-256 for data at rest. 
+
+Because you are responsible for the actions of your data processors, conduct regular security audits of all third-party SDKs. Use automated dependency scanning and strict `network_security_config.xml` configurations to minimize the risk of unauthorized data exposure.
+
+### Conclusion
+Compliance with the DPDP Act is not a one-time legal hurdle; it is a continuous technical commitment. By building your Android application with granular consent, immutable audit logs, and automated data lifecycle management, you not only satisfy the Data Protection Board of India but also build deeper trust with your users. In the modern digital economy, privacy is a feature—and for the compliant developer, it is a competitive advantage.</code></pre>
+      </div>
+    </details>
+
+    <h3 class="step"><span class="sn">Read</span>Read the output in three parts</h3>
+    <p><strong>Part 1, the skeleton.</strong> The model added an opening sentence and a heading of its own. It also wrote every title in bold.</p>
+<pre class="code" data-lang="output"><code>Here is a structured outline for an article tailored to Android developers
+regarding compliance with India’s Digital Personal Data Protection (DPDP)
+Act, 2023.
+
+### **Outline: Implementing DPDP Act Compliance in Android Applications**
+
+**1. Understanding the DPDP Act for Developers**
+*   Provide a high-level overview of the DPDP Act, focusing on the shift
+from "implied" to "explicit" consent. Define key terms like *Data Fiduciary*
+(the app owner) and *Data Principal* (the user), and explain why technical
+implementation is now a legal requirement rather than just a UX choice.
+
+**2. Designing Compliant Consent Requests (The "Notice" Requirement)**
+*   Explain the legal requirement to provide a "Notice" before or at the
+time of data collection. Detail how to design UI/UX flows that are clear,
+concise, and available in multiple languages (as required by the Act).
+Emphasize that consent must be "free, specific, informed, unconditional, and
+unambiguous."
+
+**3. Technical Implementation: Recording and Managing Consent**
+*   Discuss the backend and local storage architecture required to maintain
+a "Consent Ledger." Explain how to programmatically link specific data
+points (e.g., location, contacts) to a timestamped, version-controlled
+consent record. Include best practices for handling consent withdrawal (the
+"Right to Withdraw") via app settings.
+
+**4. Data Minimization and Purpose Limitation**
+*   Explain the technical constraints developers must implement to ensure
+data is only used for the specific purpose for which it was collected.
+Discuss how to use Android’s scoped storage and permission models to enforce
+"purpose limitation" and ensure that data is deleted or anonymized once the
+purpose is fulfilled.
+
+**5. Handling Data Principal Rights (Access, Correction, and Erasure)**
+*   Detail the technical workflows required to fulfill user requests under
+the Act. This includes building features that allow users to download their
+data (portability), request corrections, and trigger a "Right to Erasure"
+(the "Right to be Forgotten") that propagates across your databases and
+third-party SDKs.
+
+**6. Auditing, Logging, and Security Best Practices**
+*   Focus on the "Accountability" pillar of the Act. Outline how to
+implement robust logging for consent changes, perform regular security
+audits, and ensure that data processing is encrypted both in transit and at
+rest to meet the Act’s security standards.</code></pre>
+    <p>The opening sentence and the heading start with a letter or a hash sign, so the parse dropped them. The bold titles start with <code>**1.</code>, so the parse first removed the stars and then found the number. All six sections came through.</p>
+    <p><strong>Part 2, the expansions.</strong> The six "Expanding ..." lines show one call for each section. The program does not print the expanded text itself, so you see it only inside the final article.</p>
+    <p><strong>Part 3, the final article.</strong> The article has a title, an introduction, the six sections and a conclusion, in a clear order. Two details show the limits of the join step. Section 1 has only one paragraph, although each expansion asked for two or three. Its last sentence about the notice also belongs to section 2. The join step rewrote the sections, not only joined them.</p>
+    <p>A long article also holds many facts. Check the main ones against the Act.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Claim in the article</th><th>Result</th><th>Against the Act</th></tr></thead>
+        <tbody>
+          <tr><td>Consent must be free, specific, informed, unconditional and unambiguous</td><td>Correct</td><td>Section 6(1)</td></tr>
+          <tr><td>The notice can be in English or a language of the Eighth Schedule</td><td>Correct</td><td>Section 5(3)</td></tr>
+          <tr><td>The app answers for the data processors that it uses</td><td>Correct</td><td>Section 8(1)</td></tr>
+          <tr><td>"I agree" checkboxes are no longer legally sufficient</td><td>Not correct</td><td>The Act asks for a clear affirmative action, and ticking a box is one</td></tr>
+          <tr><td>Users can download their data, which is portability</td><td>Not correct</td><td>Portability is a GDPR right. The DPDP Act gives access, correction and erasure, in Sections 11 and 12.</td></tr>
+          <tr><td>TLS 1.3 and AES-256 meet "the Act's security standards"</td><td>Overstated</td><td>Section 8(5) asks for reasonable security safeguards and names no protocol</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>These errors come from the memory of the model, which mixes the DPDP Act with the GDPR of Europe. They are not a fault of the method. A model that can read the text of the Act can check such details.</p>
+
+    <h3 class="step"><span class="sn">Learn</span>What this run teaches</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>What happened</th><th>Example</th><th>What it means</th></tr></thead>
+        <tbody>
+          <tr><td>The skeleton gave a clear structure</td><td>Six sections in a logical order</td><td>Planning first keeps a long answer in order</td></tr>
+          <tr><td>The parse handled extra text and bold</td><td><code>**1. Understanding ...**</code></td><td>Code that reads a reply must expect extra formatting</td></tr>
+          <tr><td>The join step shortened a section</td><td>Section 1 with one paragraph</td><td>The last step can undo work of the middle steps</td></tr>
+          <tr><td>Some facts came from the wrong law</td><td>Portability, a GDPR right</td><td>Check every fact in a long article</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="step"><span class="sn">Inside</span>What happens inside one run</h3>
+    <p>One call writes the skeleton, six calls expand the sections and one call joins them. One run makes eight calls to the model.</p>
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-19-ex1-seq.svg" alt="A sequence diagram with the lanes skeleton_of_thought(), three chains, Gemini API. Step 1, skeleton_of_thought() to three chains, skeleton_chain.invoke(...), the task. Step 2, three chains to Gemini API, call 1. Step 3, Gemini API to skeleton_of_thought(), skeleton, six sections, with bold titles. Step 4, skeleton_of_thought() to skeleton_of_thought(), parse the skeleton, 6 sections found. Step 5, skeleton_of_thought() to three chains, expand_chain.invoke(...), the task, the skeleton and one section. Step 6, three chains to Gemini API, calls 2 to 7. Step 7, Gemini API to skeleton_of_thought(), section text, two or three paragraphs. Step 8, skeleton_of_thought() to three chains, combine_chain.invoke(...), all six sections. Step 9, three chains to Gemini API, call 8. Step 10, Gemini API to skeleton_of_thought(), final article, one article, section 1 cut to one paragraph. Steps 5 to 7 repeat, Repeated for each of the 6 sections." loading="lazy"></div>
+      <figcaption>Inside one run of Example 1, step by step.</figcaption>
+    </figure>
+
+    <details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Full code of Example 1<small>src/18_skeleton_of_thought_google.py</small></span><a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/18_skeleton_of_thought_google.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>GitHub</a></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python" data-file="src/18_skeleton_of_thought_google.py"><code>"""
+Title: Skeleton of Thought Prompting (Google Generative AI)
+
+Skeleton of thought writes a short outline first, then expands each section
+of the outline on its own, and finally joins the sections into one article.
+Planning the structure first keeps long writing organized.
+
+uv run python src/18_skeleton_of_thought_google.py
+"""
+
+from dotenv import load_dotenv
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+
+
+def skeleton_of_thought(task: str, skeleton_chain, expand_chain, combine_chain) -&gt; str:
+    """Generate long-form content using the skeleton-first approach."""
+
+    # Step 1: Generate the skeleton
+    skeleton = skeleton_chain.invoke({"task": task})
+    print("SKELETON:")
+    print(skeleton)
+    print("\n" + "=" * 60 + "\n")
+
+    # Parse the sections from the skeleton (lines that start with a number)
+    # Models often wrap titles in markdown like **1. Title**, so strip * and # first
+    sections = []
+    for line in skeleton.split("\n"):
+        line = line.strip().strip("*# ")
+        if line and line[0].isdigit():
+            sections.append(line)
+
+    # Step 2: Expand each section
+    expanded = []
+    for section in sections:
+        print(f"Expanding: {section[:50]}...")
+        content = expand_chain.invoke({"task": task, "skeleton": skeleton, "section": section})
+        expanded.append(f"## {section}\n\n{content}")
+
+    print("\n" + "=" * 60 + "\n")
+
+    # Step 3: Combine the sections
+    final = combine_chain.invoke({"task": task, "expanded_sections": "\n\n---\n\n".join(expanded)})
+
+    return final
+
+
+def main():
+    load_dotenv()
+
+    # Initialize the model
+    llm = ChatGoogleGenerativeAI(
+        model="gemini-3.1-flash-lite",
+        temperature=0,
+    )
+
+    # Parser to extract the text from the model response
+    parser = StrOutputParser()
+
+    # Step 1 prompt: generate the skeleton
+    skeleton_prompt = ChatPromptTemplate.from_template("""
+        Create a structured outline for the following writing task.
+        Include 4-6 main sections with brief descriptions of what each should cover.
+
+        TASK: {task}
+
+        OUTLINE:
+        1. [Section Title]: [Brief description of content]
+        2. [Section Title]: [Brief description of content]
+        ...
+    """)
+
+    # Step 2 prompt: expand one section
+    expand_prompt = ChatPromptTemplate.from_template("""
+        Write the content for this section of an article.
+
+        ARTICLE TOPIC: {task}
+
+        FULL OUTLINE:
+        {skeleton}
+
+        SECTION TO EXPAND: {section}
+
+        Write 2-3 paragraphs for this section only. Be specific and substantive.
+    """)
+
+    # Step 3 prompt: combine the sections
+    combine_prompt = ChatPromptTemplate.from_template("""
+        Combine these sections into a cohesive article with smooth transitions.
+
+        TOPIC: {task}
+
+        SECTIONS:
+        {expanded_sections}
+
+        Create the final article with an introduction and conclusion.
+        Ensure smooth transitions between sections.
+    """)
+
+    # Create the three chains
+    skeleton_chain = skeleton_prompt | llm | parser
+    expand_chain = expand_prompt | llm | parser
+    combine_chain = combine_prompt | llm | parser
+
+    # A long-form writing task
+    task = (
+        "Write an article explaining how an Android app should ask for, record "
+        "and honor user consent under India's DPDP Act, 2023, for a developer audience"
+    )
+
+    print(f"TASK: {task}")
+    print("=" * 60 + "\n")
+
+    article = skeleton_of_thought(task, skeleton_chain, expand_chain, combine_chain)
+    print("FINAL ARTICLE:")
+    print(article)
+
+
+if __name__ == "__main__":
+    main()
+</code></pre>
+      </div>
+    </details>
+  </section>
+
+  <!-- ================= EXAMPLE 2 ================= -->
+  <section class="example" style="--ex:#0f8a6a">
+
+    <div class="example-banner">
+      <div class="eb-tag">Example 2 · Guided build</div>
+      <h2 data-toc="Example 2, an HTTPS article">An HTTPS and pinning article for Android developers</h2>
+      <p>Qwen plans an article on HTTPS and certificate pinning, writes each section and joins them into one article.</p>
+      <div class="eb-row">
+        <span class="eb-chip">Qwen 2.5 7B, through OpenRouter</span>
+        <span class="eb-chip">src/18_skeleton_of_thought_openrouter.py</span>
+        <a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/18_skeleton_of_thought_openrouter.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>View on GitHub</a>
+      </div>
+    </div>
+
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-19-ex2-flow.svg" alt="Setup, llm = ChatOpenRouter(model=&quot;qwen/qwen-2.5-7b-instruct&quot;, ...), temperature=0, so that the outline and the sections stay steady. Input, task = (...), An article on HTTPS and certificate pinning, for Android developers. Skeleton, skeleton_chain.invoke({&quot;task&quot; task}), A numbered outline of four to six sections. Parse, sections = [line.strip() for line in ...], Keeps only the lines that start with a number. Expand, expand_chain.invoke({..., &quot;section&quot; section}), Two or three paragraphs for one section. Join, combine_chain.invoke({...}), One article with an introduction and a conclusion. Output, print(article), The final article. A loop goes back from stage 5 to stage 5, next section." loading="lazy"></div>
+      <figcaption>The program of Example 2, from the task to the final article.</figcaption>
+    </figure>
+
+    <p>A <span class="same">Same</span> mark tells you that a part has the same job as in Example 1. A <span class="new">New</span> mark tells you what is different.</p>
+
+    <h3 class="step"><span class="sn">Steps 1 to 3</span>File, imports and model</h3>
+<pre class="code" data-lang="python" data-file="src/18_skeleton_of_thought_openrouter.py"><code>from dotenv import load_dotenv
+from langchain_openrouter import ChatOpenRouter
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser</code></pre>
+<pre class="code" data-lang="python"><code>    # Initialize the model
+    llm = ChatOpenRouter(
+        model="qwen/qwen-2.5-7b-instruct", 
+        temperature=0,
+    )</code></pre>
+    <ul class="explain">
+      <li><span class="new">New</span><code>ChatOpenRouter</code> with Qwen 2.5 7B, a small model.</li>
+      <li><span class="same">Same</span><code>temperature=0</code>, the parser, the three prompts and the three chains.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 8</span>Find the sections, a shorter way</h3>
+<pre class="code" data-lang="python"><code>    # Parse the sections from the skeleton (lines that start with a number)
+    sections = [
+        line.strip() for line in skeleton.split("\n") if line.strip() and line.strip()[0].isdigit()
+    ]</code></pre>
+    <ul class="explain">
+      <li><span class="new">New</span>One list comprehension does the work of the loop in Example 1. It keeps each line that starts with a digit, after <code>.strip()</code> removes the spaces.</li>
+      <li><span class="new">New</span>It does not remove stars or hash signs. Qwen wrote plain numbered lines, so this shorter version found all six sections.</li>
+      <li>On the skeleton of Gemini, the same code finds no section at all, because each title there starts with <code>**</code>. The program then expands nothing and joins nothing. The longer parse of Example 1 is the safer one.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 11</span>The new task</h3>
+<pre class="code" data-lang="python"><code>    # A long-form writing task
+    task = (
+        "Write an article explaining how an Android app keeps its network "
+        "traffic safe with HTTPS and certificate pinning, for a developer audience"
+    )
+
+    print(f"TASK: {task}")
+    print("=" * 60 + "\n")
+
+    article = skeleton_of_thought(task, skeleton_chain, expand_chain, combine_chain)
+    print("FINAL ARTICLE:")
+    print(article)</code></pre>
+    <ul class="explain">
+      <li><span class="new">New</span>The task asks for an article on HTTPS and certificate pinning. HTTPS encrypts the traffic, and certificate pinning makes the app trust only the server keys that it already knows.</li>
+    </ul>
+<pre class="code" data-lang="bash"><code>uv run python src/18_skeleton_of_thought_openrouter.py</code></pre>
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Show the full output<small>95 lines</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="output"><code>TASK: Write an article explaining how an Android app keeps its network traffic safe with HTTPS and certificate pinning, for a developer audience
+============================================================
+
+SKELETON:
+1. The Threat Landscape: Why Network Security Matters: Introduce the risk of Man-in-the-Middle (MitM) attacks on Android apps and establish the baseline requirement of securing data in transit for a developer audience.
+
+2. Establishing the Baseline with HTTPS and TLS: Explain how HTTPS (TLS/SSL) encrypts traffic and how Android enforces it by default, including the role of the Network Security Configuration file for customizing baseline security rules and handling cleartext traffic.
+
+3. The Limitations of HTTPS and the Case for Pinning: Detail why standard HTTPS is vulnerable to compromised Certificate Authorities (CAs) or corporate proxy setups, and explain how certificate pinning mitigates these risks by trusting only specific known certificates or public keys rather than any trusted CA.
+
+4. Implementing Certificate Pinning in Android: Provide a technical breakdown of the implementation strategies, covering modern approaches like the Network Security Config (API 24+), OkHttp's CertificatePinner, and custom TrustManager implementations for advanced or legacy use cases.
+
+5. Best Practices, Pitfalls, and Certificate Rotation: Discuss operational realities such as configuring backup pins for seamless certificate rotation, handling pin validation failures gracefully (fail-closed vs. fail-open), and managing debug versus release build configurations to avoid breaking development workflows.
+
+6. Conclusion: Building a Defense-in-Depth Strategy: Summarize how combining HTTPS with certificate pinning creates a robust security posture, emphasizing that pinning is a critical layer in protecting user data on Android.
+
+============================================================
+
+Expanding: 1. The Threat Landscape: Why Network Security Matt...
+Expanding: 2. Establishing the Baseline with HTTPS and TLS: E...
+Expanding: 3. The Limitations of HTTPS and the Case for Pinni...
+Expanding: 4. Implementing Certificate Pinning in Android: Pr...
+Expanding: 5. Best Practices, Pitfalls, and Certificate Rotat...
+Expanding: 6. Conclusion: Building a Defense-in-Depth Strateg...
+
+============================================================
+
+FINAL ARTICLE:
+# Securing Android Network Traffic: HTTPS and Certificate Pinning for Developers
+
+## Introduction
+
+Every Android application that communicates with a backend server is, by default, sending data across a network that no developer controls. Whether that traffic carries authentication tokens, personal health records, or payment details, it traverses Wi-Fi access points, cellular towers, corporate proxies, and intermediate routers—any one of which could be compromised or actively hostile. For the Android developer, the temptation is to treat the network as a reliable pipe and focus on building features. But this assumption is dangerously naive, and the consequences of ignoring it are well-documented: stolen credentials, leaked user data, and reputational damage that can sink an app's reputation overnight.
+
+The good news is that the Android platform provides a rich set of tools to defend against these threats, from built-in TLS enforcement to declarative security configurations and programmatic pinning mechanisms. This article walks through those tools in a progressive, layered fashion. We begin by examining the threat landscape—understanding exactly what attackers can do and why standard HTTPS alone is not always enough. From there, we establish the baseline with HTTPS and TLS, explore the Network Security Configuration file that lets you customize transport-layer policy without writing code, and then dive deep into certificate pinning: what it is, why it matters, and how to implement it using modern Android APIs and popular libraries like OkHttp. Finally, we cover the operational realities—backup pins, certificate rotation, debug-versus-release configurations, and graceful failure handling—that separate a pinning implementation that works from one that breaks your app in production. By the end, you will have a comprehensive understanding of how to build a defense-in-depth network security strategy that protects your users' data from the most common and sophisticated transport-layer attacks.
+
+---
+
+## 1. The Threat Landscape: Why Network Security Matters
+
+Every time an Android app makes a network request—whether it's authenticating a user, fetching sensitive data from an API, or submitting a payment—it sends information across an inherently untrusted medium: the public internet. For developers, it's easy to treat the network as a reliable pipe and focus on building features, but this assumption is dangerously naive. The reality is that mobile devices operate in unpredictable and hostile network environments. An Android phone might connect to a rogue access point at a coffee shop, traverse a corporate proxy that intercepts and inspects TLS traffic, or even share a local network with a malicious actor running a tool like `ettercap` or `mitmproxy`. In each of these scenarios, the attacker can position themselves between the app and its server, silently intercepting, reading, and potentially modifying every byte of unencrypted or improperly secured traffic. This class of attack is known as a Man-in-the-Middle (MitM) attack, and it remains one of the most practical and devastating threats to mobile application security.
+
+The consequences of an unmitigated MitM attack on an Android app are severe and immediate. Consider an app that transmits authentication tokens, personally identifiable information (PII), or financial data over an unprotected HTTP connection. An attacker on the same Wi-Fi network can use packet sniffing tools like Wireshark to capture this traffic in plaintext, extracting session cookies, API keys, or user credentials with minimal effort. Even when HTTPS is in use, a compromised or malicious Certificate Authority (CA)—or a corporate device management policy that installs a custom root CA on the user's device—can enable an attacker to forge valid certificates for any domain, effectively making the MitM invisible to the app's standard TLS validation logic. Android's open ecosystem amplifies this risk: users can sideload apps, install custom CA certificates for debugging or enterprise reasons, and grant apps broad network permissions, all of which expand the attack surface. For the developer, the takeaway is clear: securing data in transit is not an optional enhancement or a compliance checkbox—it is a foundational requirement of any app that handles user data or communicates with backend services.
+
+The Android platform provides powerful built-in mechanisms to defend against these threats, but they are not always enabled or configured correctly by default. Understanding the threat landscape is the essential first step toward making informed decisions about how to protect your app's network traffic. In the sections that follow, we will explore how HTTPS and TLS establish the baseline for encrypted communication, why that baseline alone is insufficient in certain threat models, and how certificate pinning can be used to close the remaining gaps—giving developers the tools to build a truly defense-in-depth network security strategy for their Android applications.
+
+---
+
+## 2. Establishing the Baseline with HTTPS and TLS
+
+At its core, HTTPS is HTTP layered over TLS (Transport Layer Security), which provides three essential guarantees for network communication: encryption, data integrity, and server authentication. When an Android app initiates an HTTPS connection, the TLS handshake negotiates a symmetric session key between the client and server, after which all application-layer data is encrypted before transit and decrypted only upon arrival. The server presents a certificate chain that the Android device validates against its built-in set of trusted Certificate Authorities (CAs)—a root store maintained and updated by Google through Android system updates. This chain-of-trust model ensures that the app is communicating with the legitimate server and that no intermediary has tampered with the data in transit. Since Android 9 (API level 28), the platform enforces HTTPS by default: cleartext (unencrypted HTTP) traffic is blocked unless the developer explicitly opts in, providing a strong baseline that protects user data even if the developer makes no additional configuration changes.
+
+To customize and refine this baseline, Android provides the **Network Security Configuration** file—an XML resource declared in the app's `AndroidManifest.xml` via the `android:networkSecurityConfig` attribute. This file allows developers to define granular security policies without writing any code. Within it, you can specify custom trust anchors (such as pinning specific certificates or CAs), control whether cleartext traffic is permitted per domain or globally using the `&lt;cleartextTrafficPermitted&gt;` flag, and configure debug-only overrides that relax security rules during development without affecting release builds. For example, a developer might allow cleartext traffic to a local emulator or staging server in debug mode while enforcing strict HTTPS in production, all through declarative configuration. The file also supports `&lt;domain-config&gt;` elements that let you apply different security rules to different domains—critical for apps that interact with multiple backend services or third-party APIs with varying security postures.
+
+The Network Security Configuration file is not merely a convenience; it is the recommended and most maintainable way to manage an app's transport-layer security policy. It integrates with Android's build system so that debug and release variants can inherit from a shared base configuration while overriding specific settings as needed. Developers can also reference system-trusted CAs, user-installed CAs, or system-preinstalled certificates, giving fine-grained control over what the app considers trustworthy. By properly configuring this file—explicitly declaring which domains may use cleartext, specifying custom trust stores where necessary, and leveraging the built-in defaults that block insecure traffic—developers establish a solid, auditable foundation upon which additional protections like certificate pinning can be layered in subsequent stages of the security strategy.
+
+---
+
+## 3. The Limitations of HTTPS and the Case for Pinning
+
+While HTTPS encrypts data in transit and authenticates the server through a chain of trust rooted in Certificate Authorities (CAs), this model has inherent weaknesses that are often overlooked. The entire trust hierarchy depends on the assumption that every CA in the system is honest and secure—a fragile premise. History has shown this assumption can fail: the 2011 DigiNotar breach demonstrated that a compromised CA could issue fraudulent certificates for any domain, enabling undetectable MitM attacks against any app relying on standard certificate validation. Similarly, in enterprise environments, corporate proxy solutions like Zscaler or Burp Suite routinely intercept HTTPS traffic by installing a custom root CA certificate on managed devices, effectively allowing the organization to decrypt and inspect all encrypted traffic. In both scenarios, the app's TLS handshake succeeds without any warning to the user or the developer, because the presented certificate chains back to a trusted root—whether that root is legitimately trusted or maliciously injected.
+
+Certificate pinning addresses these vulnerabilities by decoupling the app's trust from the broad CA ecosystem and instead binding it to a specific set of known, expected certificates or their corresponding public keys. Rather than accepting any certificate signed by a trusted CA, the app compares the server's certificate or public key against a pre-configured set of pins during the handshake. If the presented credential does not match one of the pinned values, the connection is rejected outright, regardless of whether the certificate would otherwise be considered valid by the system's trust store. This means that even if an attacker obtains a fraudulent certificate from a compromised CA, or a corporate proxy attempts to intercept traffic with its own CA, the pinning check will fail and the connection will be terminated—preventing the data from ever being exposed.
+
+There are two primary pinning strategies developers should understand: certificate pinning and public key pinning. Certificate pinning directly matches the full X.509 certificate or a subset of its fields, which is straightforward but brittle because certificates expire and must be rotated. Public key pinning, on the other hand, extracts and matches the public key from the certificate, which is more resilient to certificate rotation since the key pair can remain stable across certificate renewals. For Android developers, both approaches can be implemented through the Network Security Configuration file (API 24+) using `&lt;pin-set&gt;` directives, or programmatically via OkHttp's `CertificatePinner` class, which allows specifying SHA-256 hashes of the expected certificates or public keys as base64-encoded pins. The key takeaway is that pinning transforms the security model from "trust any CA" to "trust only these specific credentials," closing a significant gap that standard HTTPS alone leaves open.
+
+---
+
+## 4. Implementing Certificate Pinning in Android
+
+The most straightforward and recommended approach for modern Android applications is leveraging the **Network Security Configuration** file, introduced in API 24 (Android 7.0). This declarative XML-based mechanism allows developers to pin certificates or public keys directly in the app's resources without writing a single line of networking library code. In the `res/xml/network_security_config.xml` file, you define a `&lt;pin-set&gt;` within a `&lt;domain-config&gt;` block, specifying the SHA-256 hashes of your server's certificate and its backup pins. For example, you would include `&lt;pin digest="SHA-256"&gt;BASE64_HASH_OF_YOUR_CERT&lt;/pin&gt;` entries and set `includeCerts="true"` to enforce that only those specific certificates are trusted for the given domain. The system's `TrustManager` automatically enforces these pins at the TLS handshake layer, meaning every `HttpsURLConnection`, `OkHttp`, `Retrofit`, or `WebView` instance that respects the network security config will automatically validate pinned certificates—no manual interceptor or trust manager wiring is required. This approach also supports specifying pins for debug builds separately, allowing developers to use a different set of pins (or none at all) when running against a staging server, which prevents the common pitfall of pinning production certificates in a development environment.
+
+For applications that rely on **OkHttp** as their HTTP client—which is the de facto standard in the Android ecosystem—OkHttp provides a first-class `CertificatePinner` API that offers fine-grained, programmatic control over pinning logic. You instantiate a `CertificatePinner` by calling `CertificatePinner.Builder()`, chaining `.add()` calls for each domain with their respective SHA-256 (or SHA-1) pin hashes, and then passing the pinner into your `OkHttpClient` builder via `.certificatePinner()`. OkHttp then validates the server's certificate chain against these pins during every handshake, throwing an `SSLPeerUnverifiedException` if no certificate in the chain matches a registered pin. This approach is particularly powerful because it works independently of the Network Security Config, giving you the ability to pin certificates for domains that are dynamically configured or loaded at runtime, and it integrates seamlessly with OkHttp's interceptor chain, allowing you to attach logging or retry logic alongside your pinning enforcement.
+
+For scenarios requiring maximum flexibility—such as legacy apps targeting API levels below 24, apps using custom TLS stacks, or those needing to implement certificate pinning across multiple HTTP clients uniformly—a **custom `TrustManager`** implementation provides the lowest-level control. By creating a `TrustManagerFactory` that wraps the default `X509TrustManager` and overrides the `checkServerTrusted()` method to perform manual pin validation against the server's certificate chain, you can enforce pinning regardless of the HTTP library in use. In this approach, you extract the leaf certificate from the `X509Certificate[]` chain passed to `checkServerTrusted()`, compute its SHA-256 hash, and compare it against a hardcoded or remotely fetched set of known-good pins, throwing a `CertificateException` if no match is found. While this method demands careful implementation to avoid introducing subtle security flaws—such as accidentally falling back to the default trust store without pin validation—it is indispensable for apps that need to pin certificates in contexts where declarative configuration or library-level APIs are insufficient, such as WebSocket connections, gRPC channels, or custom TLS sockets used in native code via the NDK.
+
+---
+
+## 5. Best Practices, Pitfalls, and Certificate Rotation
+
+One of the most operationally critical aspects of certificate pinning is planning for certificate rotation long before it becomes an emergency. Certificates expire, and CAs may rotate their root or intermediate keys on schedules you don't control—so if your app pins exclusively to a single certificate or public key, you risk a hard failure the moment that key changes. The solution is to configure backup pins alongside your primary pin, which in Android's Network Security Config is as simple as declaring multiple `&lt;pin&gt;` elements within a `&lt;certificates&gt;` block. The system will accept a connection if any one of the declared pins matches the server's certificate chain. When it's time to rotate, you ship an update that adds the new certificate's pin as a backup (or primary) while keeping the old pin temporarily in the list, then follow up with a subsequent update that removes the deprecated pin. This two-step rollout window—often spanning weeks or months—ensures that users on older app versions don't experience a connectivity blackout. For teams using OkHttp's `CertificatePinner`, the same principle applies: you can call `CertificatePinner.Builder().add(hostname, pin1).add(hostname, pin2)` to register multiple pins per host, and you should instrument your monitoring to alert when a pin mismatch occurs so you can trigger the rollout process before a certificate expiry catches you off guard.
+
+Equally important is deciding how your app should behave when pin validation fails—a decision that carries significant security tradeoffs. A **fail-closed** approach means that any pin mismatch results in an immediate and hard rejection of the connection, refusing to establish a secure channel under any circumstances. This is the correct default for production builds handling sensitive data, as it guarantees that a compromised or misconfigured certificate chain cannot silently slip through. However, fail-closed behavior can be devastating during development or in edge-case scenarios like a server serving a dynamically generated certificate from a local test CA. This is where the distinction between debug and release build configurations becomes essential. In your `res/xml/network_security_config.xml`, you can use the `&lt;debug-overrides&gt;` element to specify a less restrictive trust configuration that applies only when the app is built in debug mode—allowing developers to work with self-signed certs or corporate proxies without triggering pin failures. In release builds, you should enforce strict pinning with fail-closed behavior and ensure that the debug overrides are completely stripped from the production APK. For OkHttp-based implementations, a common pattern is to build two separate `OkHttpClient` instances: one with a permissive `TrustManager` and no `CertificatePinner` for debug, and another with a custom `TrustManager` that enforces your pin set for release.
+
+A subtle but frequently overlooked pitfall is the risk of pinning to a certificate rather than a public key digest. Pinning to a certificate (using the `android:pin` attribute or OkHttp's base64-encoded SHA-256 of the certificate) ties your app to the entire certificate including its validity period and serial number, meaning any re-issuance—even with the same public key—will break the pin. Pinning to a public key digest (`android:pinDigest="SHA-256"` in Network Security Config, or the `sha256/...` format in OkHttp) is more resilient because it focuses on the cryptographic identity that actually matters, surviving certificate re-issuance as long as the public key remains unchanged. This distinction can save your team from an emergency patch every time a certificate is reissued due to routine CA operations. Additionally, you should always log pin failure events with enough context—hostname, presented certificate fingerprint, expected pin—to diagnose issues in production without exposing sensitive data, and consider implementing a remote configuration flag that can temporarily relax pinning for a subset of users if an unforeseen rotation incident occurs, giving you a controlled escape valve rather than a blanket outage.
+
+---
+
+## 6. Conclusion: Building a Defense-in-Depth Strategy
+
+In practice, securing Android network traffic is not a single decision but a layered strategy. HTTPS and TLS provide the essential foundation by encrypting data in transit and authenticating servers against a chain of trusted Certificate Authorities. However, as we have seen, this baseline alone leaves an app exposed to scenarios where a CA is compromised, a corporate proxy intercepts traffic, or an attacker installs a rogue root certificate on a device. Certificate pinning closes this gap by ensuring that the app trusts only the specific cryptographic identities it expects, effectively reducing the attack surface from thousands of trusted CAs to a handful of known, pinned certificates or public keys. Together, these two mechanisms form a defense-in-depth approach: HTTPS protects against passive eavesdropping and basic impersonation, while pinning adds a critical safeguard against sophisticated trust-chain attacks that would otherwise go undetected.
+
+For developers building production Android applications, the takeaway is clear—relying solely on the default trust store is no longer sufficient for apps handling sensitive user data. By leveraging the Network Security Configuration file to enforce HTTPS and define pin sets, integrating OkHttp's `CertificatePinner` for fine-grained control, and implementing graceful failure handling with backup pins for certificate rotation, teams can build a network security posture that is both resilient and maintainable. It is equally important to manage the operational lifecycle of pins carefully, ensuring that debug builds do not inadvertently enforce production-level pinning and that certificate rotations are planned well in advance with overlapping backup pins to avoid service disruptions.
+
+Ultimately, certificate pinning is not a silver bullet, but it is a powerful and necessary layer in a comprehensive security strategy. When combined with HTTPS, it significantly raises the bar for an attacker attempting to intercept or manipulate an app's network communications. In a landscape where mobile devices routinely carry personal, financial, and health-related data, the cost of neglecting these protections far outweighs the engineering effort required to implement them. By treating network security as a first-class concern—from initial architecture through ongoing maintenance—Android developers can deliver applications that users can trust with their most sensitive information.</code></pre>
+      </div>
+    </details>
+
+    <h3 class="step"><span class="sn">Read</span>Read the output in three parts</h3>
+    <p><strong>Part 1, the skeleton.</strong> Six plain numbered lines, each with a title and a description, from the threats to the conclusion. No extra text, so the short parse worked.</p>
+    <p><strong>Part 2, the expansions.</strong> Again, six "Expanding ..." lines, one for each section.</p>
+    <p><strong>Part 3, the final article.</strong> The article is very long. Each section kept three full paragraphs, so the join step kept nearly everything. It also repeated itself. The introduction and section 1 share whole sentences, such as "this assumption is dangerously naive". The join step wrote an introduction from the first section instead of a new one.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Claim in the article</th><th>Result</th><th>Against the Android documentation</th></tr></thead>
+        <tbody>
+          <tr><td>Cleartext traffic is blocked by default from Android 9</td><td>Correct</td><td>True for apps that target Android 9 or later</td></tr>
+          <tr><td>Network Security Config is available from Android 7</td><td>Correct</td><td>API level 24</td></tr>
+          <tr><td>The DigiNotar breach of 2011 produced fake certificates</td><td>Correct</td><td>A well-known case</td></tr>
+          <tr><td>The attributes <code>android:pinDigest</code> and <code>includeCerts</code> on a pin-set</td><td>Not correct</td><td>A pin-set has only the attribute <code>expiration</code></td></tr>
+          <tr><td>Network Security Config pins whole certificates</td><td>Not correct</td><td>It pins the hash of the public key</td></tr>
+          <tr><td>A certificate installed by the user can break the trust of any app</td><td>Missing detail</td><td>Apps that target Android 7 or later ignore such certificates by default</td></tr>
+          <tr><td>Default trust is no longer sufficient for sensitive apps</td><td>Against the advice</td><td>Android advises against pinning unless the app has backup pins and an expiry</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The article sounds expert, but several configuration details are wrong. Qwen 2.5 7B is a small model without access to the documentation, so it filled the gaps from memory. A model that can read the documentation can check such details.</p>
+
+    <h3 class="step"><span class="sn">Learn</span>What this run teaches</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>What happened</th><th>Example</th><th>What it means</th></tr></thead>
+        <tbody>
+          <tr><td>The short parse worked</td><td>Six plain numbered lines</td><td>It works only for this format</td></tr>
+          <tr><td>The join step kept everything</td><td>A very long article</td><td>The join step decides the final length</td></tr>
+          <tr><td>The introduction repeated section 1</td><td>"dangerously naive" twice</td><td>Read the joined article, not only the sections</td></tr>
+          <tr><td>Configuration details were invented</td><td><code>android:pinDigest</code></td><td>Check every setting in the official docs</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="step"><span class="sn">Inside</span>What happens inside one run</h3>
+    <p>The calls are the same as in Example 1, eight in total.</p>
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-19-ex2-seq.svg" alt="A sequence diagram with the lanes skeleton_of_thought(), three chains, OpenRouter API. Step 1, skeleton_of_thought() to three chains, skeleton_chain.invoke(...), the task. Step 2, three chains to OpenRouter API, call 1. Step 3, OpenRouter API to skeleton_of_thought(), skeleton, six sections, as plain numbered lines. Step 4, skeleton_of_thought() to skeleton_of_thought(), parse the skeleton, 6 sections found. Step 5, skeleton_of_thought() to three chains, expand_chain.invoke(...), the task, the skeleton and one section. Step 6, three chains to OpenRouter API, calls 2 to 7. Step 7, OpenRouter API to skeleton_of_thought(), section text, two or three paragraphs. Step 8, skeleton_of_thought() to three chains, combine_chain.invoke(...), all six sections. Step 9, three chains to OpenRouter API, call 8. Step 10, OpenRouter API to skeleton_of_thought(), final article, a very long article, the sections kept in full. Steps 5 to 7 repeat, Repeated for each of the 6 sections." loading="lazy"></div>
+      <figcaption>Inside one run of Example 2, step by step.</figcaption>
+    </figure>
+
+    <details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Full code of Example 2<small>src/18_skeleton_of_thought_openrouter.py</small></span><a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/18_skeleton_of_thought_openrouter.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>GitHub</a></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python" data-file="src/18_skeleton_of_thought_openrouter.py"><code>"""
+Title: Skeleton of Thought Prompting (OpenRouter)
+
+Skeleton of thought writes a short outline first, then expands each section
+of the outline on its own, and finally joins the sections into one article.
+Planning the structure first keeps long writing organized.
+
+uv run python src/18_skeleton_of_thought_openrouter.py
+"""
+
+from dotenv import load_dotenv
+from langchain_openrouter import ChatOpenRouter
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+
+
+def skeleton_of_thought(task: str, skeleton_chain, expand_chain, combine_chain) -&gt; str:
+    """Generate long-form content using the skeleton-first approach."""
+
+    # Step 1: Generate the skeleton
+    skeleton = skeleton_chain.invoke({"task": task})
+    print("SKELETON:")
+    print(skeleton)
+    print("\n" + "=" * 60 + "\n")
+
+    # Parse the sections from the skeleton (lines that start with a number)
+    sections = [
+        line.strip() for line in skeleton.split("\n") if line.strip() and line.strip()[0].isdigit()
+    ]
+
+    # Step 2: Expand each section
+    expanded = []
+    for section in sections:
+        print(f"Expanding: {section[:50]}...")
+        content = expand_chain.invoke({"task": task, "skeleton": skeleton, "section": section})
+        expanded.append(f"## {section}\n\n{content}")
+
+    print("\n" + "=" * 60 + "\n")
+
+    # Step 3: Combine the sections
+    final = combine_chain.invoke({"task": task, "expanded_sections": "\n\n---\n\n".join(expanded)})
+
+    return final
+
+
+def main():
+    load_dotenv()
+
+    # Initialize the model
+    llm = ChatOpenRouter(
+        model="qwen/qwen-2.5-7b-instruct", 
+        temperature=0,
+    )
+
+    # Parser to extract the text from the model response
+    parser = StrOutputParser()
+
+    # Step 1 prompt: generate the skeleton
+    skeleton_prompt = ChatPromptTemplate.from_template("""
+        Create a structured outline for the following writing task.
+        Include 4-6 main sections with brief descriptions of what each should cover.
+
+        TASK: {task}
+
+        OUTLINE:
+        1. [Section Title]: [Brief description of content]
+        2. [Section Title]: [Brief description of content]
+        ...
+    """)
+
+    # Step 2 prompt: expand one section
+    expand_prompt = ChatPromptTemplate.from_template("""
+        Write the content for this section of an article.
+
+        ARTICLE TOPIC: {task}
+
+        FULL OUTLINE:
+        {skeleton}
+
+        SECTION TO EXPAND: {section}
+
+        Write 2-3 paragraphs for this section only. Be specific and substantive.
+    """)
+
+    # Step 3 prompt: combine the sections
+    combine_prompt = ChatPromptTemplate.from_template("""
+        Combine these sections into a cohesive article with smooth transitions.
+
+        TOPIC: {task}
+
+        SECTIONS:
+        {expanded_sections}
+
+        Create the final article with an introduction and conclusion.
+        Ensure smooth transitions between sections.
+    """)
+
+    # Create the three chains
+    skeleton_chain = skeleton_prompt | llm | parser
+    expand_chain = expand_prompt | llm | parser
+    combine_chain = combine_prompt | llm | parser
+
+    # A long-form writing task
+    task = (
+        "Write an article explaining how an Android app keeps its network "
+        "traffic safe with HTTPS and certificate pinning, for a developer audience"
+    )
+
+    print(f"TASK: {task}")
+    print("=" * 60 + "\n")
+
+    article = skeleton_of_thought(task, skeleton_chain, expand_chain, combine_chain)
+    print("FINAL ARTICLE:")
+    print(article)
+
+
+if __name__ == "__main__":
+    main()
+</code></pre>
+      </div>
+    </details>
+  </section>
+
+  <h2>What the two runs teach together</h2>
+  <p>Both skeletons gave a clear structure. Each article covers its topic in a logical order, with little overlap between the sections. That is the main gain of the method, and it worked with both models.</p>
+  <p>The weak points sit around the expand step. Before it, the code must find the sections in a reply whose format the model chooses. After it, the join step can shorten a section or repeat one. Gemini did the first, and Qwen did the second. Both steps deserve as much care as the prompts.</p>
+  <p>The models in this course are small and work without tools such as web search. A long article gives them room to fill gaps from memory, as the wrong legal rights and the invented settings show. A newer model, or one that can read the official documents, makes fewer such errors. The structure came from the method, while the factual errors came from the model.</p>
+
+  <h2>Two examples, side by side</h2>
+  <div class="table-wrap">
+    <table class="compare" style="--e1:#2f62c8;--e2:#0f8a6a">
+      <thead><tr><th></th><th class="e1">Example 1</th><th class="e2">Example 2</th></tr></thead>
+      <tbody>
+        <tr><td>Domain</td><td>Data protection, DPDP consent</td><td>App security, HTTPS and pinning</td></tr>
+        <tr><td>Model</td><td>Gemini 3.1 Flash Lite</td><td>Qwen 2.5 7B, through OpenRouter</td></tr>
+        <tr><td>Skeleton</td><td>Six sections, with extra text and bold</td><td>Six plain numbered lines</td></tr>
+        <tr><td>Parse</td><td>A loop that removes stars and hash signs</td><td>A short list comprehension</td></tr>
+        <tr><td>Calls to the model</td><td>Eight</td><td>Eight</td></tr>
+        <tr><td>Final article</td><td>Compact, one section cut short</td><td>Very long, with a repeated introduction</td></tr>
+        <tr><td>Factual errors</td><td>Rights from the GDPR, an overstated rule</td><td>Invented settings, a missing detail</td></tr>
+        <tr><td>Same</td><td colspan="2">Three prompts, <code>temperature=0</code> and the function <code>skeleton_of_thought()</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>When it works and when it does not</h2>
+  <ul>
+    <li><strong>It works</strong> for long writing whose parts can stand on their own, such as guides, reports and documentation.</li>
+    <li><strong>It does not suit</strong> step-by-step reasoning, where each step needs the result of the one before. For that, use least-to-most from <a href="12-least-to-most.html">chapter 12</a>.</li>
+    <li><strong>It costs more.</strong> An outline with six sections needs eight calls, and every expand call carries the whole outline. Suppose one call costs ₹0.40. One article then costs about ₹3.20, against ₹0.40 for one long answer. For 1 lakh articles a month, that is ₹3.2 lakh against ₹40,000.</li>
+    <li><strong>It can be faster.</strong> The sections do not depend on each other, so they can run at the same time. A list of sections of any length runs at once with <code>batch()</code>, in <a href="index.html#ch-26-reliability">chapter 26</a>.</li>
+    <li><strong>Ask for a strict outline format</strong>, so that the code finds the sections reliably.</li>
+    <li><strong>Keep the join step light</strong>, or skip it, when the sections are already good.</li>
+  </ul>
+  <p><a href="20-react-prompting.html">Chapter 20</a> will turn to ReAct prompting. The model will think, use a tool and look at the result, step by step.</p>
+  <p>To compare this pattern with the other prompting patterns, open the <a href="prompting-patterns.html">prompting patterns quick reference</a>.</p>
+
+  <div class="block security">
+    <div class="label">Security lens</div>
+    <p>A long, polished article earns trust that its details do not always deserve.</p>
+    <ul>
+      <li><strong>Never copy security settings from model output into an app.</strong> An invented XML attribute can break the build, and a wrong pinning setup can lock users out or leave the traffic open. Check each setting in the <a href="https://developer.android.com/privacy-and-security/security-config">Android guide to Network Security Config</a>.</li>
+      <li><strong>Check legal claims against the Act.</strong> A right that the DPDP Act does not give, such as portability, leads a team to build the wrong features.</li>
+      <li><strong>Treat the task as untrusted input.</strong> The task text goes into every prompt. If users can set the task, a hidden instruction in it reaches all eight calls.</li>
+      <li><strong>Stop on an empty skeleton.</strong> If the parse finds no sections, the program must stop with a clear message, not produce an empty article without a warning.</li>
+    </ul>
+  </div>
+
+  <h2>Check yourself</h2>
+  <div class="quiz">
+    <details>
+      <summary><span class="qq">Why does each expand call get the whole skeleton, and not only its own section?</span></summary>
+      <div class="ans"><p>The whole skeleton shows the model what the other sections cover. The model then stays inside its own section and does not repeat the others.</p></div>
+    </details>
+    <details>
+      <summary><span class="qq">Why does the short parse of Example 2 find no sections in the skeleton of Gemini?</span></summary>
+      <div class="ans"><p>Each title of Gemini starts with <code>**</code>, not with a digit. The short parse does not remove the stars, so no line passes the test <code>isdigit()</code>.</p></div>
+    </details>
+    <details>
+      <summary><span class="qq">What did the join step change in the two runs?</span></summary>
+      <div class="ans"><p>For Gemini, it shortened section 1 to one paragraph. For Qwen, it kept everything and repeated sentences of section 1 in the introduction. The last step can undo work of the middle steps.</p></div>
+    </details>
+    <details>
+      <summary><span class="qq">Why can the sections of a skeleton be written at the same time?</span></summary>
+      <div class="ans"><p>Each expand call needs only the task, the skeleton and its own section. No call waits for the result of another, so all of them can run in parallel.</p></div>
+    </details>
+  </div>
+
+  <section class="yourturn">
+    <span class="yt-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Your turn</span>
+    <h2 data-toc="Your turn">Make the skeleton easy to read in code</h2>
+    <p>Change the skeleton prompt so that the reply has exactly one section per line and nothing else. Then add a check that stops the program when the parse finds no sections. For a second step, change the join prompt so that it keeps the text of each section. It then adds only an introduction, short transitions and a conclusion.</p>
+
+    <div class="hint">
+      <b>Hint. Change two prompts and add one check</b>
+      <ul class="explain" style="--ex:var(--accent)">
+        <li>Name the exact form of a line, such as <code>1. Title: description</code>. Then forbid headings and bold.</li>
+        <li>After the parse, test whether the list of sections is empty.</li>
+        <li>Tell the join step what to keep, not only what to add.</li>
+      </ul>
+    </div>
+
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Show one solution<small>a strict skeleton, a check and a lighter join</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python"><code>    skeleton_prompt = ChatPromptTemplate.from_template("""
+        Create a structured outline for the following writing task.
+        Include 4-6 main sections.
+
+        Write one section per line, in the form "1. Title: description".
+        Write no other text, no headings and no bold.
+
+        TASK: {task}
+    """)</code></pre>
+<pre class="code" data-lang="python"><code>    # Inside skeleton_of_thought(), right after the parse
+    if not sections:
+        raise ValueError("No sections found in the skeleton. Check its format.")
+    print(f"{len(sections)} sections found")</code></pre>
+<pre class="code" data-lang="python"><code>    combine_prompt = ChatPromptTemplate.from_template("""
+        Join these sections into one article.
+        Keep the text of each section as it is.
+        Add only a short introduction, one transition sentence between
+        sections and a short conclusion.
+
+        TOPIC: {task}
+
+        SECTIONS:
+        {expanded_sections}
+    """)</code></pre>
+        <p>The strict format gives the short parse of Example 2 a fair chance with any model. The check turns a silent failure into a clear message. The lighter join keeps the work of the expand calls and adds only what each section cannot write alone. For a fully reliable list, you can also ask for structured output, as in <a href="07-structured-output.html">chapter 7</a>.</p>
+      </div>
+    </details>
+  </section>
+
+  <h2>Key terms at a glance</h2>
+  <div class="table-wrap">
+    <table class="kw">
+      <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td>Skeleton of thought</td><td>A prompting method in which the model answers the way people write, first the main points and then the details of each point.</td></tr>
+        <tr><td>Skeleton</td><td>The short list of main points that the model writes first.</td></tr>
+        <tr><td>Expand step</td><td>One call that writes one point of the skeleton in full.</td></tr>
+        <tr><td>Join step</td><td>The last call, which turns the expanded points into one piece of writing.</td></tr>
+        <tr><td>Parse</td><td>Code that picks the parts your program needs out of a reply, here the sections of the skeleton.</td></tr>
+        <tr><td>Markdown</td><td>A plain-text format that uses signs such as <code>**</code> for bold and <code>#</code> for headings.</td></tr>
+        <tr><td>Parallel calls</td><td>Calls that run at the same time instead of one after another, to save time.</td></tr>
+        <tr><td>Network Security Config</td><td>An XML file of an Android app that sets which servers and certificates the app trusts.</td></tr>
+        <tr><td>Certificate pinning</td><td>An app setting that trusts only known server keys, so that a fake server cannot pass as the real one.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</article>
+</main>
+
+<script src="../../assets/js/site.js?v=20261204"></script>
+</body>
+</html>

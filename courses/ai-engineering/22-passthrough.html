@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RunnablePassthrough · AI Engineering · LearnInBits</title>
+  <meta name="description" content="Carry the original input along a chain, so that later steps can use it. Two guided builds draft a summary and review it.">
+  <!-- og:start -->
+  <meta property="og:site_name" content="LearnInBits">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="RunnablePassthrough · AI Engineering">
+  <meta property="og:description" content="Carry the original input along a chain, so that later steps can use it. Two guided builds draft a summary and review it.">
+  <meta property="og:url" content="https://learninbits.in/courses/ai-engineering/22-passthrough.html">
+  <meta property="og:image" content="https://learninbits.in/assets/img/og/courses-ai-engineering-22-passthrough.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="RunnablePassthrough · AI Engineering">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="RunnablePassthrough · AI Engineering">
+  <meta name="twitter:description" content="Carry the original input along a chain, so that later steps can use it. Two guided builds draft a summary and review it.">
+  <meta name="twitter:image" content="https://learninbits.in/assets/img/og/courses-ai-engineering-22-passthrough.png">
+  <link rel="canonical" href="https://learninbits.in/courses/ai-engineering/22-passthrough.html">
+  <!-- og:end -->
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,500;0,8..60,600;1,8..60,500&display=swap">
+  <link rel="stylesheet" href="../../assets/css/style.css?v=20261204">
+  <script>try{var t=localStorage.getItem("lib-theme");t=t?JSON.parse(t):(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="chapter" data-course="ai-engineering" data-id="22-passthrough">
+
+<main id="main">
+<article>
+
+  <div class="block oneline">
+    <div class="label">In one line</div>
+    <p>A pass-through step carries the original input along the chain, so that later steps can use it next to the new results.</p>
+  </div>
+
+  <section class="learn">
+    <h2>What you will learn</h2>
+    <ul>
+      <li>Why a later step often needs the original input as well as the new results</li>
+      <li>How to add new results to the data without losing what came before</li>
+      <li>How the end of a chain decides what your program gets back</li>
+      <li>Why it helps to keep earlier results when you check a later one</li>
+    </ul>
+    <p class="needs">Read <a href="21-chain-composition.html">chapter 21</a> first. That chapter showed how each step hands its output to the next.</p>
+  </section>
+
+  <h2>The idea</h2>
+  <p>In chapter 21, each step handed on only its own output. The dict went into the prompt and never came out again. After the model, only the reply was left. After the parser, only text was left.</p>
+  <p>That works for one step, but many tasks have two or more. Think of a draft and a review of it. The review needs the draft, but it also needs the topic, so that it can judge whether the draft covers it. After the draft step, the topic is gone.</p>
+  <p><strong>RunnablePassthrough</strong> solves this. Its plain form, <code>RunnablePassthrough()</code>, hands its input on unchanged. Its method <code>assign()</code> does more. It keeps the whole dict that comes in, runs a chain on it and adds the result under a new key. The dict grows with each step, and every later step sees everything that came before.</p>
+  <p>You saw <code>assign()</code> briefly in the Ollama note of <a href="16-self-reflection.html">chapter 16</a>, where it joined three chains into one. This chapter looks at it in full.</p>
+
+  <div class="block analogy">
+    <div class="label">Real-life analogy</div>
+    <p>A file moves through a government office in India. Each officer reads it, adds a note sheet and passes it on, but never removes the earlier pages. The last officer sees the first letter and every note after it. <code>assign()</code> treats a dict the same way.</p>
+  </div>
+
+  <h2>The idea in one picture</h2>
+  <p>The dict grows by one key at each <code>assign()</code>. The lower path shows what happens when a plain chain comes last instead.</p>
+  <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-22-idea.svg" alt="A dict with the key topic goes into assign(draft=draft_chain), which keeps topic and adds draft. A second assign(critique=...) keeps topic and draft and adds critique, so the chain returns a dict with every key. In a second version, the dict with topic and draft goes into a chain at the end, | critique_chain, which returns only the critique as a string. assign() keeps what came before and adds one key. The last step decides what you get back." loading="lazy"></div>
+      <figcaption>assign() keeps what came before and adds one key. The last step decides what you get back.</figcaption>
+    </figure>
+
+  <p>The plain form is most useful next to other steps that share one input. <code>RunnableParallel</code> runs each of its values on the same input, and <code>RunnablePassthrough()</code> keeps the input itself as one of them. <a href="23-parallel.html">Chapter 23</a> will cover <code>RunnableParallel</code> in full, and the small function <code>lambda</code> comes in <a href="index.html#ch-24-lambda">chapter 24</a>.</p>
+<pre class="code" data-lang="python"><code>from langchain_core.runnables import RunnableParallel, RunnablePassthrough
+
+# Two values from the same input. RunnablePassthrough() keeps the input as it is.
+step = RunnableParallel(question=RunnablePassthrough(), length=lambda x: len(x))
+print(step.invoke("What is a data fiduciary?"))
+# {'question': 'What is a data fiduciary?', 'length': 25}</code></pre>
+
+  <div class="table-wrap">
+      <table>
+        <thead><tr><th>The chain ends with</th><th>You get back</th><th>Use it when</th></tr></thead>
+        <tbody>
+          <tr><td><code>assign()</code></td><td>A dict with every key, such as the topic, the draft and the critique</td><td>You debug, keep a log or show every step to a person</td></tr>
+          <tr><td>A plain chain</td><td>Only the output of that chain, often a string</td><td>The next part of your program needs just one value</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  <h2>What we build in this chapter</h2>
+  <p>Both programs write a one-paragraph draft about a topic and then review it. The review needs both the topic and the draft, so both programs use <code>assign()</code>. The real difference is how each chain ends, and therefore what comes back.</p>
+
+  <div class="build-cards">
+    <div class="build-card" style="--ex:#2f62c8">
+      <span class="ex-tag"><b>1</b>Example 1</span>
+      <h3>A DPDP consent summary with Gemini</h3>
+      <dl>
+        <dt>Aim</dt><dd>Gemini drafts a summary of how an Android app handles consent under the DPDP Act and then reviews it.</dd>
+        <dt>Problem</dt><dd>The review needs the topic and the draft, and you want to see all three at the end.</dd>
+        <dt>Input</dt><dd>One topic in a dict, under the key <code>topic</code>.</dd>
+        <dt>Expected output</dt><dd>The topic, the draft and the critique, for example<code class="expect"><b>CRITIQUE</b>:</code></dd>
+        <dt>Model</dt><dd><span class="model-chip">Gemini 3.1 Flash Lite</span></dd>
+      </dl>
+    </div>
+    <div class="build-card" style="--ex:#0f8a6a">
+      <span class="ex-tag"><b>2</b>Example 2</span>
+      <h3>SIM swap fraud with Qwen</h3>
+      <dl>
+        <dt>Aim</dt><dd>Qwen drafts a summary of SIM swap fraud and then reviews it.</dd>
+        <dt>Problem</dt><dd>The same two steps, but the program needs only the review at the end.</dd>
+        <dt>Input</dt><dd>One topic in a dict, under the key <code>topic</code>.</dd>
+        <dt>Expected output</dt><dd>The critique only.</dd>
+        <dt>Model</dt><dd><span class="model-chip">Qwen 2.5 7B, through OpenRouter</span></dd>
+      </dl>
+    </div>
+  </div>
+  <p>In a SIM swap fraud, an attacker gets the mobile number of a victim moved to a new SIM card. The attacker then receives every SMS, including the one-time passwords for login and payments.</p>
+
+  <!-- ================= EXAMPLE 1 ================= -->
+  <section class="example" style="--ex:#2f62c8">
+
+    <div class="example-banner">
+      <div class="eb-tag">Example 1 · Guided build</div>
+      <h2 data-toc="Example 1, DPDP consent">A DPDP consent summary and its review</h2>
+      <p>Gemini drafts a summary about consent under the DPDP Act and reviews it, and the program keeps every step.</p>
+      <div class="eb-row">
+        <span class="eb-chip">Gemini 3.1 Flash Lite</span>
+        <span class="eb-chip">src/21_passthrough_google.py</span>
+        <a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/21_passthrough_google.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>View on GitHub</a>
+      </div>
+    </div>
+
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-22-ex1-flow.svg" alt="Setup, llm = ChatGoogleGenerativeAI(model=&quot;gemini-3.1-flash-lite&quot;, ...), temperature=0, so that each step stays steady. Draft, draft_chain = draft_prompt | llm | parser, One paragraph about {topic}. Critique, critique_chain = critique_prompt | llm | parser, Needs both {topic} and {draft}. Add, RunnablePassthrough.assign(draft=draft_chain), Keeps topic and adds draft. Add, RunnablePassthrough.assign(critique=critique_chain), Keeps topic and draft and adds critique. Call, result = full_chain.invoke({&quot;topic&quot; ...}), Consent under the DPDP Act, for an Android app. Output, print(result[&quot;draft&quot;]), The topic, the draft and the critique." loading="lazy"></div>
+      <figcaption>The program of Example 1, from the topic to the dict with three keys.</figcaption>
+    </figure>
+
+    <h3 class="step"><span class="sn">Step 1</span>Create the file</h3>
+    <p>In your project folder, create the file <code>src/21_passthrough_google.py</code>. The docstring states the idea. <code>assign()</code> keeps the input and adds a new field, so that a later step can use both.</p>
+<pre class="code" data-lang="python" data-file="src/21_passthrough_google.py"><code>"""
+Title: RunnablePassthrough for Data Enrichment (Google Generative AI)
+
+RunnablePassthrough.assign keeps the original input and adds a new field to
+it, so a later step can use both the original values and the new result,
+and we can print every step at the end.
+
+uv run python src/21_passthrough_google.py
+"""</code></pre>
+
+    <h3 class="step"><span class="sn">Step 2</span>Import what you need</h3>
+<pre class="code" data-lang="python"><code>from dotenv import load_dotenv
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnablePassthrough</code></pre>
+    <ul class="explain">
+      <li><code>RunnablePassthrough</code> from <code>langchain_core.runnables</code> is new in this chapter.</li>
+      <li>The other imports are the model, the prompt and the parser of chapter 2.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 3</span>Create the model and the parser</h3>
+<pre class="code" data-lang="python"><code>def main():
+    load_dotenv()
+
+    # Initialize the model
+    llm = ChatGoogleGenerativeAI(
+        model="gemini-3.1-flash-lite",
+        temperature=0,
+    )</code></pre>
+<pre class="code" data-lang="python"><code>    # Parser to extract the text from the model response
+    parser = StrOutputParser()</code></pre>
+    <ul class="explain">
+      <li><code>temperature=0</code> keeps each step steady, so that the draft and the review stay the same from run to run.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 4</span>Write the draft chain</h3>
+<pre class="code" data-lang="python"><code>    # Draft chain
+    draft_prompt = ChatPromptTemplate.from_template("Write a one-paragraph summary of: {topic}")
+    draft_chain = draft_prompt | llm | parser</code></pre>
+    <ul class="explain">
+      <li>The prompt asks for one paragraph about <code>{topic}</code>. The chain returns plain text.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 5</span>Write the critique chain</h3>
+<pre class="code" data-lang="python"><code>    # Critique chain (needs both topic AND draft)
+    critique_prompt = ChatPromptTemplate.from_template("""
+        Topic: {topic}
+        Draft: {draft}
+
+        Critique this draft. List 3 specific improvements.
+    """)
+    critique_chain = critique_prompt | llm | parser</code></pre>
+    <ul class="explain">
+      <li>The prompt has two placeholders, <code>{topic}</code> and <code>{draft}</code>. The topic tells the critic what the draft was meant to cover.</li>
+      <li>Without the topic, the critic sees only the draft. It can then judge the style, but not whether the draft misses part of the subject.</li>
+      <li>"List 3 specific improvements" keeps the review short and concrete.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 6</span>Join the chains with assign()</h3>
+<pre class="code" data-lang="python"><code>    # Compose: preserve input, add draft, then add critique
+    # assign() keeps what the chain already has and adds one new field.
+    # What the chain ends with decides what you get back, so choose by what you need:
+    #   - ends with another chain: you get only that chain's output (a string)
+    #   - ends with another assign(): you get everything so far (a dictionary)
+    # This file ends with assign(), so the topic, draft and critique can all be printed.
+    full_chain = (
+        RunnablePassthrough.assign(draft=draft_chain)
+        | RunnablePassthrough.assign(critique=critique_chain)
+    )</code></pre>
+    <ul class="explain">
+      <li><code>RunnablePassthrough.assign(draft=draft_chain)</code> gets <code>{"topic": ...}</code>. It runs the draft chain on it and returns the same dict with one more key, <code>draft</code>.</li>
+      <li>The second <code>assign()</code> gets <code>{"topic": ..., "draft": ...}</code>. The critique prompt finds both values that it needs, and the result goes under the key <code>critique</code>.</li>
+      <li>The comment in the code gives the rule of this chapter. The chain ends with <code>assign()</code>, so it returns a dict with every key.</li>
+      <li>Neither <code>assign()</code> calls the model itself. Only the chains inside them do.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 7</span>Run it and read every key</h3>
+<pre class="code" data-lang="python"><code>    result = full_chain.invoke({"topic": "How an Android app should record and honor user consent under India's DPDP Act, 2023"})
+
+    print("\nTOPIC:")
+    print(result["topic"])
+
+    print("\nDRAFT:")
+    print(result["draft"])
+
+    print("\nCRITIQUE:")
+    print(result["critique"])</code></pre>
+    <ul class="explain">
+      <li><code>full_chain.invoke({"topic": ...})</code> starts the chain with one key.</li>
+      <li><code>result["topic"]</code>, <code>result["draft"]</code> and <code>result["critique"]</code> read the three keys of the dict that comes back.</li>
+    </ul>
+<pre class="code" data-lang="python"><code>if __name__ == "__main__":
+    main()</code></pre>
+<pre class="code" data-lang="bash"><code>uv run python src/21_passthrough_google.py</code></pre>
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Show the full output<small>31 lines</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="output"><code>============================================================
+DRAFT THEN CRITIQUE PIPELINE
+============================================================
+
+TOPIC:
+How an Android app should record and honor user consent under India's DPDP Act, 2023
+
+DRAFT:
+To comply with India’s Digital Personal Data Protection (DPDP) Act, 2023, an Android app must implement a granular, clear, and affirmative consent mechanism that is presented in plain language, ideally in both English and the user’s preferred regional language. The app should provide a dedicated "Consent Manager" interface, allowing users to easily review, manage, or withdraw their consent at any time, with the withdrawal process being as simple as the initial granting process. Developers must ensure that consent is specific to a defined purpose, meaning data collection must be limited to what is strictly necessary for the stated service, and the app must maintain a robust, auditable record of when and how consent was obtained. Furthermore, the app should provide a clear "Notice" at the point of collection, detailing the types of data being processed and the user’s rights, ensuring that the entire lifecycle of data handling—from collection to potential deletion—remains transparent and fully under the user's control.
+
+CRITIQUE:
+Your draft provides a solid high-level overview of the requirements under the DPDP Act. However, to make it actionable for an Android development context, it needs to bridge the gap between legal theory and technical implementation.
+
+Here are three specific improvements to enhance your draft:
+
+### 1. Explicitly Address the "Consent Manager" Technical Requirement
+The DPDP Act (Section 8(8)) introduces the concept of a **Consent Manager** as a specific entity registered with the Data Protection Board. Your draft currently uses the term to describe an in-app settings menu.
+*   **Improvement:** Clarify that while an in-app "Privacy Dashboard" is a best practice for user experience, the app must also be architected to interface with the legal framework of a "Consent Manager" (the third-party entity). You should specify that the app must provide a mechanism for users to manage their consent either directly through the app or via a registered Consent Manager, ensuring the app can receive and act upon "withdrawals" sent by these entities.
+
+### 2. Incorporate "Data Fiduciary" Obligations and Proof of Consent
+The draft mentions maintaining an "auditable record," but it lacks the technical specificity required for compliance. Under the DPDP Act, the burden of proof lies with the Data Fiduciary (the app owner).
+*   **Improvement:** Specify that the app must implement a **"Consent Log" architecture**. This should include capturing metadata such as the version of the Privacy Notice accepted, the timestamp, the specific device ID, and the exact scope of the consent granted. This log must be immutable and stored securely to serve as legal evidence in the event of an audit or a dispute, moving beyond a simple "true/false" flag in a database.
+
+### 3. Define "Notice" Requirements (The "Itemized" Approach)
+The draft mentions a "clear Notice," but the DPDP Act is very specific about what that notice must contain (e.g., the right to grievance redressal, the right to nominate, and the contact details of the Data Protection Officer).
+*   **Improvement:** Add a requirement for **"Layered Notices."** Because mobile screens are small, you should suggest a "Just-in-Time" notice approach. The app should present a concise summary of the data being collected at the point of interaction (e.g., a pop-up before accessing the camera), with a link to the full, comprehensive Privacy Notice that includes the mandatory legal disclosures (DPO contact, grievance officer details, and the right to lodge a complaint with the Board).
+
+***
+
+### Summary of suggested revision for the "Notice" section:
+&gt; *"To comply with the DPDP Act, the app must implement a **layered notice strategy**: providing a 'Just-in-Time' summary at the point of collection, linked to a comprehensive Privacy Notice that explicitly lists the Data Protection Officer’s contact details, the user’s right to grievance redressal, and the right to nominate a representative. Furthermore, the app must maintain an immutable **Consent Log**—capturing the timestamp, notice version, and scope—to serve as verifiable proof of compliance for the Data Fiduciary."*</code></pre>
+      </div>
+    </details>
+
+    <h3 class="step"><span class="sn">Read</span>Read the draft and the critique</h3>
+    <p><strong>The result.</strong> The dict came back with all three keys, so the program printed the topic, the draft and the critique. You can read the review next to the text that it reviewed.</p>
+    <p><strong>The draft.</strong> The draft is one clear paragraph about consent, withdrawal, the notice and records.</p>
+<pre class="code" data-lang="output"><code>To comply with India’s Digital Personal Data Protection (DPDP) Act, 2023, an
+Android app must implement a granular, clear, and affirmative consent
+mechanism that is presented in plain language, ideally in both English and
+the user’s preferred regional language. The app should provide a dedicated
+"Consent Manager" interface, allowing users to easily review, manage, or
+withdraw their consent at any time, with the withdrawal process being as
+simple as the initial granting process. Developers must ensure that consent
+is specific to a defined purpose, meaning data collection must be limited to
+what is strictly necessary for the stated service, and the app must maintain
+a robust, auditable record of when and how consent was obtained.
+Furthermore, the app should provide a clear "Notice" at the point of
+collection, detailing the types of data being processed and the user’s
+rights, ensuring that the entire lifecycle of data handling—from collection
+to potential deletion—remains transparent and fully under the user's
+control.</code></pre>
+    <p>It has one real problem. It calls an in-app settings screen a "Consent Manager". Under the DPDP Act, a Consent Manager is an outside company that is registered with the Data Protection Board.</p>
+    <p><strong>The critique.</strong> The critique found exactly this problem, which is a good catch. It also suggested a log of every consent and a short notice with a link to the full one. Because the draft sits next to it, you can confirm that the catch is real.</p>
+    <p>The critique has its own errors, though. Check its claims against the Act and the DPDP Rules, 2025.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Claim in the critique</th><th>Result</th><th>Against the Act and the Rules</th></tr></thead>
+        <tbody>
+          <tr><td>A Consent Manager is a registered entity, not an in-app menu</td><td>Correct</td><td>Sections 6(7) and 6(9)</td></tr>
+          <tr><td>The Consent Manager comes from Section 8(8)</td><td>Not correct</td><td>Section 8(8) is about when a purpose counts as served. The Consent Manager is in Sections 2(g) and 6(7) to 6(9).</td></tr>
+          <tr><td>The app owner must be able to prove consent</td><td>Correct</td><td>Section 6(10)</td></tr>
+          <tr><td>The notice must itemize the personal data</td><td>Correct</td><td>Rule 3 asks for an itemised description</td></tr>
+          <tr><td>The notice must list the right to nominate and the contact of the Data Protection Officer</td><td>Overstated</td><td>Rule 3 asks for a way to withdraw consent, use the rights and complain to the Board. The contact details are published under Section 8(9).</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The wrong section number is a slip of memory, which small models without tools often make. The structure of the review is still useful. A model that can read the text of the Act can check such details.</p>
+
+    <h3 class="step"><span class="sn">Learn</span>What this run teaches</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>What happened</th><th>Example</th><th>What it means</th></tr></thead>
+        <tbody>
+          <tr><td>The critique got the topic as well as the draft</td><td><code>{topic}</code> and <code>{draft}</code></td><td><code>assign()</code> kept the topic for the later step</td></tr>
+          <tr><td>The chain returned a dict</td><td>Three keys</td><td>Ending with <code>assign()</code> keeps every result</td></tr>
+          <tr><td>The critique was easy to check</td><td>The catch about the Consent Manager</td><td>A review is easy to judge next to what it reviewed</td></tr>
+          <tr><td>The critique had a wrong section number</td><td>Section 8(8)</td><td>Check legal details against the Act</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="step"><span class="sn">Inside</span>What happens inside one run</h3>
+    <p>The chain makes two calls, one for the draft and one for the critique. Each <code>assign()</code> only adds a key to the dict.</p>
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-22-ex1-seq.svg" alt="A sequence diagram with the lanes main(), full_chain, Gemini API. Step 1, main() to full_chain, full_chain.invoke({&quot;topic&quot; ...}), the topic. Step 2, full_chain to Gemini API, draft_chain, call 1, the topic. Step 3, Gemini API to full_chain, draft, one paragraph. Step 4, full_chain to full_chain, assign() adds draft, the dict now has topic and draft. Step 5, full_chain to Gemini API, critique_chain, call 2, the topic and the draft. Step 6, Gemini API to full_chain, critique, three improvements. Step 7, full_chain to full_chain, assign() adds critique, the dict now has three keys. Step 8, full_chain to main(), result, a dict with topic, draft and critique." loading="lazy"></div>
+      <figcaption>Inside one run of Example 1, step by step.</figcaption>
+    </figure>
+
+    <details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Full code of Example 1<small>src/21_passthrough_google.py</small></span><a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/21_passthrough_google.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>GitHub</a></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python" data-file="src/21_passthrough_google.py"><code>"""
+Title: RunnablePassthrough for Data Enrichment (Google Generative AI)
+
+RunnablePassthrough.assign keeps the original input and adds a new field to
+it, so a later step can use both the original values and the new result,
+and we can print every step at the end.
+
+uv run python src/21_passthrough_google.py
+"""
+
+from dotenv import load_dotenv
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnablePassthrough
+
+
+def main():
+    load_dotenv()
+
+    # Initialize the model
+    llm = ChatGoogleGenerativeAI(
+        model="gemini-3.1-flash-lite",
+        temperature=0,
+    )
+
+    # Parser to extract the text from the model response
+    parser = StrOutputParser()
+
+    # Draft chain
+    draft_prompt = ChatPromptTemplate.from_template("Write a one-paragraph summary of: {topic}")
+    draft_chain = draft_prompt | llm | parser
+
+    # Critique chain (needs both topic AND draft)
+    critique_prompt = ChatPromptTemplate.from_template("""
+        Topic: {topic}
+        Draft: {draft}
+
+        Critique this draft. List 3 specific improvements.
+    """)
+    critique_chain = critique_prompt | llm | parser
+
+    # Compose: preserve input, add draft, then add critique
+    # assign() keeps what the chain already has and adds one new field.
+    # What the chain ends with decides what you get back, so choose by what you need:
+    #   - ends with another chain: you get only that chain's output (a string)
+    #   - ends with another assign(): you get everything so far (a dictionary)
+    # This file ends with assign(), so the topic, draft and critique can all be printed.
+    full_chain = (
+        RunnablePassthrough.assign(draft=draft_chain)
+        | RunnablePassthrough.assign(critique=critique_chain)
+    )
+
+    print("=" * 60)
+    print("DRAFT THEN CRITIQUE PIPELINE")
+    print("=" * 60)
+
+    result = full_chain.invoke({"topic": "How an Android app should record and honor user consent under India's DPDP Act, 2023"})
+
+    print("\nTOPIC:")
+    print(result["topic"])
+
+    print("\nDRAFT:")
+    print(result["draft"])
+
+    print("\nCRITIQUE:")
+    print(result["critique"])
+
+
+if __name__ == "__main__":
+    main()
+</code></pre>
+      </div>
+    </details>
+  </section>
+
+  <!-- ================= EXAMPLE 2 ================= -->
+  <section class="example" style="--ex:#0f8a6a">
+
+    <div class="example-banner">
+      <div class="eb-tag">Example 2 · Guided build</div>
+      <h2 data-toc="Example 2, SIM swap">SIM swap fraud and SMS OTP</h2>
+      <p>Qwen drafts a summary about SIM swap fraud and reviews it, and the program returns only the review.</p>
+      <div class="eb-row">
+        <span class="eb-chip">Qwen 2.5 7B, through OpenRouter</span>
+        <span class="eb-chip">src/21_passthrough_openrouter.py</span>
+        <a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/21_passthrough_openrouter.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>View on GitHub</a>
+      </div>
+    </div>
+
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-22-ex2-flow.svg" alt="Setup, llm = ChatOpenRouter(model=&quot;qwen/qwen-2.5-7b-instruct&quot;, ...), temperature=0, so that each step stays steady. Draft, draft_chain = draft_prompt | llm | parser, One paragraph about {topic}. Critique, critique_chain = critique_prompt | llm | parser, Needs both {topic} and {draft}. Add, RunnablePassthrough.assign(draft=draft_chain), Keeps topic and adds draft. End, | critique_chain, Returns only the critique, as a string. Call, result = full_chain.invoke({&quot;topic&quot; ...}), SIM swap fraud and SMS OTP login. Output, print(result), The critique only." loading="lazy"></div>
+      <figcaption>The program of Example 2, from the topic to the critique.</figcaption>
+    </figure>
+
+    <p>A <span class="same">Same</span> mark tells you that a part has the same job as in Example 1. A <span class="new">New</span> mark tells you what is different.</p>
+
+    <h3 class="step"><span class="sn">Steps 1 to 3</span>File, imports and model</h3>
+<pre class="code" data-lang="python" data-file="src/21_passthrough_openrouter.py"><code>from dotenv import load_dotenv
+from langchain_openrouter import ChatOpenRouter
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnablePassthrough</code></pre>
+<pre class="code" data-lang="python"><code>    # Initialize the model
+    llm = ChatOpenRouter(
+        model="qwen/qwen-2.5-7b-instruct",
+        temperature=0,
+    )</code></pre>
+    <ul class="explain">
+      <li><span class="new">New</span><code>ChatOpenRouter</code> with Qwen 2.5 7B.</li>
+      <li><span class="same">Same</span><code>RunnablePassthrough</code>, the parser, the draft chain and the critique chain.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 6</span>End with a chain</h3>
+<pre class="code" data-lang="python"><code>    # Compose: preserve input, add draft, then critique
+    # assign() keeps what the chain already has and adds one new field.
+    # What the chain ends with decides what you get back, so choose by what you need:
+    #   - ends with another chain: you get only that chain's output (a string)
+    #   - ends with another assign(): you get everything so far (a dictionary)
+    # This file ends with a chain, so only the critique is returned.
+    full_chain = RunnablePassthrough.assign(draft=draft_chain) | critique_chain</code></pre>
+    <ul class="explain">
+      <li><span class="same">Same</span><code>RunnablePassthrough.assign(draft=draft_chain)</code> keeps the topic and adds the draft.</li>
+      <li><span class="new">New</span><code>| critique_chain</code> comes last, as a plain chain. It gets the dict with the topic and the draft and returns only its own output, the critique.</li>
+      <li><span class="new">New</span>The draft goes into the critique prompt, but it does not come back to your program.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 7</span>Run it</h3>
+<pre class="code" data-lang="python"><code>    result = full_chain.invoke({"topic": "SIM swap fraud and why SMS OTP login is at risk"})
+    print(result)</code></pre>
+    <ul class="explain">
+      <li><span class="new">New</span>The topic is SIM swap fraud and the risk to SMS OTP login.</li>
+      <li><span class="new">New</span><code>print(result)</code> prints one string, because the result is no longer a dict.</li>
+    </ul>
+<pre class="code" data-lang="bash"><code>uv run python src/21_passthrough_openrouter.py</code></pre>
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Show the full output<small>10 lines</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="output"><code>============================================================
+DRAFT THEN CRITIQUE PIPELINE
+============================================================
+Here are 3 specific improvements for the draft:
+
+1. **Expand the social engineering attack surface beyond carrier employees.** The draft only mentions persuading or bribing carrier staff, but SIM swap fraud frequently begins with attackers harvesting the victim's personal information (e.g., via phishing, data breaches, or social media) to answer security questions and initiate the swap themselves. Including this step would give readers a more complete picture of how attackers actually execute these schemes and what personal data they target first.
+
+2. **Add concrete real-world impact or statistics.** The draft remains entirely abstract and theoretical. Including a specific example—such as the estimated billions of dollars lost to SIM swap fraud annually, or a notable case like the 2019 Twitter CEO account takeover—would ground the explanation in tangible stakes and make the threat feel more urgent and credible to the reader.
+
+3. **Include actionable mitigations and alternatives to SMS OTP.** The draft thoroughly explains the vulnerability but stops there, leaving the reader without guidance on how to protect themselves. Adding a brief section on stronger alternatives—such as authenticator apps (TOTP), hardware security keys (FIDO2/WebAuthn), or carrier PINs/port-out locks—would transform the piece from a purely descriptive explanation into a more useful and balanced resource that empowers readers to take action.</code></pre>
+      </div>
+    </details>
+
+    <h3 class="step"><span class="sn">Read</span>Read the critique</h3>
+    <p><strong>The result.</strong> Only the critique came back. The draft was written, and the critique read it, but your program never saw it.</p>
+    <p><strong>The critique.</strong> It lists three sensible improvements. The draft can explain how attackers collect personal details first, add a real case and suggest safer ways to log in.</p>
+    <p>One point is hard to judge. The critique says that the draft "only mentions persuading or bribing carrier staff". That can be true, but you cannot check it, because the draft is not in the result. This is the cost of ending with a chain.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Claim in the critique</th><th>Result</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><td>The account of the Twitter CEO was taken over through a SIM swap in 2019</td><td>Correct</td><td>A widely reported case</td></tr>
+          <tr><td>Billions of dollars are lost to SIM swap fraud every year</td><td>No source</td><td>A large claim without a source. Treat it with care.</td></tr>
+          <tr><td>Authenticator apps, security keys and a lock on number porting are safer than SMS OTP</td><td>Sound advice</td><td>They do not depend on the SIM card</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="step"><span class="sn">Learn</span>What this run teaches</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>What happened</th><th>Example</th><th>What it means</th></tr></thead>
+        <tbody>
+          <tr><td>The chain returned a string</td><td>The critique only</td><td>A plain chain at the end returns only its own output</td></tr>
+          <tr><td>The draft was used but not returned</td><td>No draft in the output</td><td>Values inside a chain are lost unless you keep them</td></tr>
+          <tr><td>One claim was impossible to check</td><td>"only mentions ... carrier staff"</td><td>Keep the draft when someone needs to judge the review</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="step"><span class="sn">Inside</span>What happens inside one run</h3>
+    <p>The calls are the same as in Example 1, two in total. Only the last step differs.</p>
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-22-ex2-seq.svg" alt="A sequence diagram with the lanes main(), full_chain, OpenRouter API. Step 1, main() to full_chain, full_chain.invoke({&quot;topic&quot; ...}), the topic. Step 2, full_chain to OpenRouter API, draft_chain, call 1, the topic. Step 3, OpenRouter API to full_chain, draft, one paragraph. Step 4, full_chain to full_chain, assign() adds draft, the dict now has topic and draft. Step 5, full_chain to OpenRouter API, critique_chain, call 2, the topic and the draft. Step 6, OpenRouter API to full_chain, critique, three improvements. Step 7, full_chain to main(), result, the critique only, a string." loading="lazy"></div>
+      <figcaption>Inside one run of Example 2, step by step.</figcaption>
+    </figure>
+
+    <details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Full code of Example 2<small>src/21_passthrough_openrouter.py</small></span><a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/21_passthrough_openrouter.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>GitHub</a></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python" data-file="src/21_passthrough_openrouter.py"><code>"""
+Title: RunnablePassthrough for Data Enrichment (OpenRouter)
+
+RunnablePassthrough.assign keeps the original input and adds a new field to
+it, so a later step can use both the original values and the new result.
+
+uv run python src/21_passthrough_openrouter.py
+"""
+
+from dotenv import load_dotenv
+from langchain_openrouter import ChatOpenRouter
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnablePassthrough
+
+
+def main():
+    load_dotenv()
+
+    # Initialize the model
+    llm = ChatOpenRouter(
+        model="qwen/qwen-2.5-7b-instruct",
+        temperature=0,
+    )
+
+    # Parser to extract the text from the model response
+    parser = StrOutputParser()
+
+    # Draft chain
+    draft_prompt = ChatPromptTemplate.from_template("Write a one-paragraph summary of: {topic}")
+    draft_chain = draft_prompt | llm | parser
+
+    # Critique chain (needs both topic AND draft)
+    critique_prompt = ChatPromptTemplate.from_template("""
+        Topic: {topic}
+        Draft: {draft}
+
+        Critique this draft. List 3 specific improvements.
+    """)
+    critique_chain = critique_prompt | llm | parser
+
+    # Compose: preserve input, add draft, then critique
+    # assign() keeps what the chain already has and adds one new field.
+    # What the chain ends with decides what you get back, so choose by what you need:
+    #   - ends with another chain: you get only that chain's output (a string)
+    #   - ends with another assign(): you get everything so far (a dictionary)
+    # This file ends with a chain, so only the critique is returned.
+    full_chain = RunnablePassthrough.assign(draft=draft_chain) | critique_chain
+
+    print("=" * 60)
+    print("DRAFT THEN CRITIQUE PIPELINE")
+    print("=" * 60)
+
+    result = full_chain.invoke({"topic": "SIM swap fraud and why SMS OTP login is at risk"})
+    print(result)
+
+
+if __name__ == "__main__":
+    main()
+</code></pre>
+      </div>
+    </details>
+  </section>
+
+  <h2>What the two runs teach together</h2>
+  <p>In both runs, the critique got the topic as well as the draft. Without <code>assign()</code>, the critique step sees only the draft. That is the first job of a pass-through step, to keep the input alive for later steps.</p>
+  <p>The second lesson is about the end of the chain. Example 1 ended with <code>assign()</code> and got back every result. Example 2 ended with a chain and got back one string. Neither is better. Choose the dict when a person or a log needs every step. Choose the string when the next part of your program needs one value.</p>
+  <p>Example 1 also showed why the middle results matter. Its critique made a good catch and a wrong claim, and the draft next to it made both easy to see. The critique of Example 2 sounds just as sure, but without the draft you have to take it on trust.</p>
+
+  <h2>Two examples, side by side</h2>
+  <div class="table-wrap">
+    <table class="compare" style="--e1:#2f62c8;--e2:#0f8a6a">
+      <thead><tr><th></th><th class="e1">Example 1</th><th class="e2">Example 2</th></tr></thead>
+      <tbody>
+        <tr><td>Topic</td><td>Consent under the DPDP Act</td><td>SIM swap fraud and SMS OTP</td></tr>
+        <tr><td>Model</td><td>Gemini 3.1 Flash Lite</td><td>Qwen 2.5 7B, through OpenRouter</td></tr>
+        <tr><td>The chain ends with</td><td><code>assign()</code></td><td>A plain chain</td></tr>
+        <tr><td>What comes back</td><td>A dict with topic, draft and critique</td><td>The critique only, a string</td></tr>
+        <tr><td>Can you check the critique</td><td>Yes, the draft is there</td><td>Only partly, the draft is hidden</td></tr>
+        <tr><td>Calls to the model</td><td colspan="2">Two, one for the draft and one for the critique</td></tr>
+        <tr><td>Same</td><td colspan="2">The draft chain, the critique chain and the first <code>assign()</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>When it works and when it does not</h2>
+  <ul>
+    <li><strong>It works</strong> whenever a later step needs a value from an earlier one, such as a topic, a question or the original text.</li>
+    <li><strong>It costs nothing extra.</strong> <code>assign()</code> calls no model. Only the chains inside it do.</li>
+    <li><strong>Watch what you send.</strong> Every key that a later prompt uses goes to the model again. A long original text in every prompt adds to the cost of each call.</li>
+    <li><strong>Name the keys clearly.</strong> A prompt that asks for a key that the dict does not have fails at once, with a clear error.</li>
+    <li><strong>It runs one step after another.</strong> <a href="23-parallel.html">Chapter 23</a> will run independent steps at the same time, and <a href="index.html#ch-24-lambda">chapter 24</a> will add your own functions to a chain.</li>
+  </ul>
+
+  <div class="block security">
+    <div class="label">Security lens</div>
+    <p>A dict that keeps every step is useful, but it also keeps everything that a user typed.</p>
+    <ul>
+      <li><strong>Keep personal data out of logs.</strong> Logging the whole dict also logs the original input. If users can enter names, phone numbers or Aadhaar numbers, mask them before you write the log.</li>
+      <li><strong>SMS OTP is weak against SIM swap.</strong> Whoever controls the number gets the code. For login, an Android app can offer <a href="https://developer.android.com/identity/sign-in/credential-manager">passkeys through Credential Manager</a> or an authenticator app, which do not depend on the SIM card.</li>
+      <li><strong>The draft is untrusted text.</strong> It goes into the critique prompt, as in <a href="16-self-reflection.html">chapter 16</a>. An instruction hidden in a user's topic can travel through the draft into the next prompt.</li>
+      <li><strong>A model's legal review is not legal advice.</strong> The wrong section number in Example 1 shows why a person must check it against the Act.</li>
+    </ul>
+  </div>
+
+  <h2>Check yourself</h2>
+  <div class="quiz">
+    <details>
+      <summary><span class="qq">Why does the critique step need the topic as well as the draft?</span></summary>
+      <div class="ans"><p>The topic tells the critic what the draft was meant to cover. With the draft alone, the critic can judge the style but not whether part of the subject is missing.</p></div>
+    </details>
+    <details>
+      <summary><span class="qq">What does a chain return when it ends with <code>assign()</code>, and when it ends with a plain chain?</span></summary>
+      <div class="ans"><p>With <code>assign()</code>, it returns a dict with every key so far. With a plain chain, it returns only the output of that chain, here a string.</p></div>
+    </details>
+    <details>
+      <summary><span class="qq">Does <code>RunnablePassthrough.assign()</code> call the model?</span></summary>
+      <div class="ans"><p>No. It only adds a key to the dict. The chain inside it calls the model, so each <code>assign()</code> with a model chain costs one call.</p></div>
+    </details>
+    <details>
+      <summary><span class="qq">Why can you not fully check the critique of Example 2?</span></summary>
+      <div class="ans"><p>The chain ends with the critique chain, so the draft does not come back. Claims about the draft, such as what it mentions, cannot be compared with the draft itself.</p></div>
+    </details>
+  </div>
+
+  <section class="yourturn">
+    <span class="yt-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Your turn</span>
+    <h2 data-toc="Your turn">Keep the draft and revise it</h2>
+    <p>Change Example 2 so that it ends with <code>assign()</code>, and print the draft next to the critique. Then check the claim that the draft "only mentions carrier staff". For a second step, add a third <code>assign()</code> that writes a revised summary from the topic, the draft and the critique, as in <a href="16-self-reflection.html">chapter 16</a>.</p>
+
+    <div class="hint">
+      <b>Hint. Change the end of the chain and add one more step</b>
+      <ul class="explain" style="--ex:var(--accent)">
+        <li>Wrap the critique chain in <code>RunnablePassthrough.assign(critique=...)</code>, as in Example 1.</li>
+        <li>The result is then a dict, so read it with <code>result["draft"]</code> and <code>result["critique"]</code>.</li>
+        <li>A revision prompt can use all three keys, because the dict carries them all.</li>
+      </ul>
+    </div>
+
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Show one solution<small>the draft kept and a revision added</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python"><code>    # End with assign(), so that the draft comes back too
+    full_chain = (
+        RunnablePassthrough.assign(draft=draft_chain)
+        | RunnablePassthrough.assign(critique=critique_chain)
+    )
+
+    result = full_chain.invoke({"topic": "SIM swap fraud and why SMS OTP login is at risk"})
+    print("\nDRAFT:\n" + result["draft"])
+    print("\nCRITIQUE:\n" + result["critique"])</code></pre>
+<pre class="code" data-lang="python"><code>    revise_prompt = ChatPromptTemplate.from_template("""
+        Topic: {topic}
+        Draft: {draft}
+        Critique: {critique}
+
+        Rewrite the draft as one paragraph, using the critique.
+    """)
+    revise_chain = revise_prompt | llm | parser
+
+    full_chain = (
+        RunnablePassthrough.assign(draft=draft_chain)
+        | RunnablePassthrough.assign(critique=critique_chain)
+        | RunnablePassthrough.assign(revised=revise_chain)
+    )</code></pre>
+        <p>The first change brings the draft back, so you can judge each point of the critique yourself. The second change adds a third call, which writes the revised summary under the key <code>revised</code>. The dict now holds the whole story, from the topic to the final text.</p>
+      </div>
+    </details>
+  </section>
+
+  <h2>Key terms at a glance</h2>
+  <div class="table-wrap">
+    <table class="kw">
+      <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td>Pass-through step</td><td>A step that carries the original input along the chain, so that later steps can use it next to the new results.</td></tr>
+        <tr><td><code>RunnablePassthrough()</code></td><td>A runnable that hands on its input unchanged, often used as one value inside a dict.</td></tr>
+        <tr><td><code>assign()</code></td><td>A method that keeps the incoming dict, runs a chain on it and adds the result under a new key.</td></tr>
+        <tr><td>Key</td><td>The name of one value in a dict, such as <code>topic</code> or <code>draft</code>.</td></tr>
+        <tr><td>Intermediate result</td><td>A result from the middle of a chain, such as the draft before its review.</td></tr>
+        <tr><td>Consent Manager</td><td>Under the DPDP Act, a company registered with the Data Protection Board that lets people give, manage and withdraw consent.</td></tr>
+        <tr><td>SIM swap fraud</td><td>An attack that moves a victim's mobile number to a new SIM card, so that the attacker receives every SMS, including OTPs.</td></tr>
+        <tr><td>Passkey</td><td>A way to sign in with the screen lock of a phone instead of a password or an SMS code.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</article>
+</main>
+
+<script src="../../assets/js/site.js?v=20261204"></script>
+</body>
+</html>

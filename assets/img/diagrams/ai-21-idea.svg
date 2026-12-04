@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 232" font-family="Inter, system-ui, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">Data moving through a chain</title>
+  <desc id="d">A chain of three steps. A dict, your input, goes into the prompt. The prompt turns it into a ChatPromptValue, the messages for the model. The model turns that into an AIMessage, the reply and its details. The parser turns that into a str, plain text. Together the three steps form chain = prompt | model | parser. Each step hands its result to the next, and the type changes on the way.</desc>
+  <defs><marker id="m0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#1c2230"/></marker><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#4a5263"/></marker><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#7b8292"/></marker><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#2f62c8"/></marker><marker id="m4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#0f8a6a"/></marker><marker id="m5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#7a4fc2"/></marker><marker id="m6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#b7791f"/></marker><marker id="m7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#c2552d"/></marker><marker id="m8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#5d6b7e"/></marker></defs>
+<rect x="15" y="52" width="112" height="40" rx="20" fill="#fff" stroke="#5d6b7e" stroke-width="1.5"/>
+<text x="71" y="77" font-size="11.6" fill="#3f4a59" text-anchor="middle" font-family="JetBrains Mono, monospace" font-weight="700">dict</text>
+<text x="71" y="114" font-size="10.8" fill="#4a5263" text-anchor="middle">your input</text>
+<rect x="151" y="44" width="86" height="56" rx="10" fill="#f3f0fa" stroke="#7a4fc2" stroke-width="1.6"/>
+<text x="194" y="77" font-size="13.4" fill="#58378f" text-anchor="middle" font-weight="700">prompt</text>
+<rect x="261" y="52" width="112" height="40" rx="20" fill="#fff" stroke="#7a4fc2" stroke-width="1.5"/>
+<text x="317" y="77" font-size="11.6" fill="#58378f" text-anchor="middle" font-family="JetBrains Mono, monospace" font-weight="700">ChatPromptValue</text>
+<text x="317" y="114" font-size="10.8" fill="#4a5263" text-anchor="middle">messages for</text>
+<text x="317" y="129" font-size="10.8" fill="#4a5263" text-anchor="middle">the model</text>
+<rect x="397" y="44" width="86" height="56" rx="10" fill="#eef3fb" stroke="#2f62c8" stroke-width="1.6"/>
+<text x="440" y="77" font-size="13.4" fill="#1f4a9e" text-anchor="middle" font-weight="700">model</text>
+<rect x="507" y="52" width="112" height="40" rx="20" fill="#fff" stroke="#2f62c8" stroke-width="1.5"/>
+<text x="563" y="77" font-size="11.6" fill="#1f4a9e" text-anchor="middle" font-family="JetBrains Mono, monospace" font-weight="700">AIMessage</text>
+<text x="563" y="114" font-size="10.8" fill="#4a5263" text-anchor="middle">the reply and</text>
+<text x="563" y="129" font-size="10.8" fill="#4a5263" text-anchor="middle">its details</text>
+<rect x="643" y="44" width="86" height="56" rx="10" fill="#fdf4e3" stroke="#b7791f" stroke-width="1.6"/>
+<text x="686" y="77" font-size="13.4" fill="#8a5a12" text-anchor="middle" font-weight="700">parser</text>
+<rect x="753" y="52" width="112" height="40" rx="20" fill="#fff" stroke="#0f8a6a" stroke-width="1.5"/>
+<text x="809" y="77" font-size="11.6" fill="#0b6650" text-anchor="middle" font-family="JetBrains Mono, monospace" font-weight="700">str</text>
+<text x="809" y="114" font-size="10.8" fill="#4a5263" text-anchor="middle">plain text</text>
+<path d="M129 72 L 148 72" fill="none" stroke="#1c2230" stroke-width="1.5" marker-end="url(#m0)"/>
+<path d="M239 72 L 258 72" fill="none" stroke="#1c2230" stroke-width="1.5" marker-end="url(#m0)"/>
+<path d="M375 72 L 394 72" fill="none" stroke="#1c2230" stroke-width="1.5" marker-end="url(#m0)"/>
+<path d="M485 72 L 504 72" fill="none" stroke="#1c2230" stroke-width="1.5" marker-end="url(#m0)"/>
+<path d="M621 72 L 640 72" fill="none" stroke="#1c2230" stroke-width="1.5" marker-end="url(#m0)"/>
+<path d="M731 72 L 750 72" fill="none" stroke="#1c2230" stroke-width="1.5" marker-end="url(#m0)"/>
+<path d="M151 156 V 166 H 729 V 156" fill="none" stroke="#5d6b7e" stroke-width="1.4"/>
+<text x="440" y="188" font-size="12.4" fill="#3f4a59" text-anchor="middle" font-family="JetBrains Mono, monospace" font-weight="700">chain = prompt | model | parser</text>
+<text x="440" y="214" font-size="11.8" fill="#4a5263" text-anchor="middle" font-style="italic">Each step hands its result to the next, and the type changes on the way.</text>
+</svg>

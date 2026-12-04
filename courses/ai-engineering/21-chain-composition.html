@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Join steps with pipes · AI Engineering · LearnInBits</title>
+  <meta name="description" content="See what really happens inside a chain, step by step. Two guided builds translate an app notice and show the data at every step.">
+  <!-- og:start -->
+  <meta property="og:site_name" content="LearnInBits">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Join steps with pipes · AI Engineering">
+  <meta property="og:description" content="See what really happens inside a chain, step by step. Two guided builds translate an app notice and show the data at every step.">
+  <meta property="og:url" content="https://learninbits.in/courses/ai-engineering/21-chain-composition.html">
+  <meta property="og:image" content="https://learninbits.in/assets/img/og/courses-ai-engineering-21-chain-composition.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Join steps with pipes · AI Engineering">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Join steps with pipes · AI Engineering">
+  <meta name="twitter:description" content="See what really happens inside a chain, step by step. Two guided builds translate an app notice and show the data at every step.">
+  <meta name="twitter:image" content="https://learninbits.in/assets/img/og/courses-ai-engineering-21-chain-composition.png">
+  <link rel="canonical" href="https://learninbits.in/courses/ai-engineering/21-chain-composition.html">
+  <!-- og:end -->
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,500;0,8..60,600;1,8..60,500&display=swap">
+  <link rel="stylesheet" href="../../assets/css/style.css?v=20261204">
+  <script>try{var t=localStorage.getItem("lib-theme");t=t?JSON.parse(t):(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="chapter" data-course="ai-engineering" data-id="21-chain-composition">
+
+<main id="main">
+<article>
+
+  <div class="block oneline">
+    <div class="label">In one line</div>
+    <p>A chain joins small steps in a row, so that the output of each step becomes the input of the next.</p>
+  </div>
+
+  <section class="learn">
+    <h2>What you will learn</h2>
+    <ul>
+      <li>Why a program works better as small steps joined together than as one big step</li>
+      <li>How data changes its form as it moves from one step to the next</li>
+      <li>How to look inside a chain to see what each step returns</li>
+      <li>Why the last step decides what your program finally receives</li>
+      <li>How the same chain works with any model</li>
+    </ul>
+    <p class="needs">Read <a href="02-your-first-chain.html">chapter 2</a> first. That chapter built your first chain, and this chapter opens it up.</p>
+  </section>
+
+  <h2>The idea</h2>
+  <p>From chapter 2 on, almost every program had one line of the same shape, <code>prompt | model | parser</code>. You used it to build every prompting pattern of the last part. This chapter starts a new part of the course, on building chains. It begins by looking inside that line.</p>
+  <p>Each of the three parts is a <strong>runnable</strong>. A runnable is any object with the method <code>invoke()</code>, which takes one input and returns one output. The prompt, the model and the parser all follow this one rule, even though each does a different job.</p>
+  <p>The pipe sign <code>|</code> joins runnables into a new runnable, called a <code>RunnableSequence</code>. When you call <code>invoke()</code> on it, the sequence calls each step in turn and hands the output of one step to the next. Because every step speaks the same language, you can swap any step without touching the rest.</p>
+  <p>This style of building chains is part of LangChain and is called the LangChain Expression Language, or LCEL. The <a href="../langchain/06-lcel.html">LCEL chapter of the LangChain course</a> covers it from another angle.</p>
+
+  <div class="block analogy">
+    <div class="label">Real-life analogy</div>
+    <p>The dabbawalas of Mumbai deliver lakhs of lunch boxes every day. One person collects a box from a home, another carries it on the train and a third takes it to the office. Each person handles one stage and hands the box on, and nobody needs to know the whole route. A chain works the same way. Each step does its own part and passes the result to the next.</p>
+  </div>
+
+  <h2>The idea in one picture</h2>
+  <p>The picture follows one input through the chain. The data changes its form at every step.</p>
+  <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-21-idea.svg" alt="A chain of three steps. A dict, your input, goes into the prompt. The prompt turns it into a ChatPromptValue, the messages for the model. The model turns that into an AIMessage, the reply and its details. The parser turns that into a str, plain text. Together the three steps form chain = prompt | model | parser. Each step hands its result to the next, and the type changes on the way." loading="lazy"></div>
+      <figcaption>A dict goes in and plain text comes out. Each step changes the type on the way.</figcaption>
+    </figure>
+
+  <div class="table-wrap">
+      <table>
+        <thead><tr><th>Step</th><th>It takes</th><th>It returns</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td>Prompt</td><td>A dict, such as <code>{"text": ...}</code></td><td>A <code>ChatPromptValue</code></td><td>It fills the template with your values and turns it into messages for the model</td></tr>
+          <tr><td>Model</td><td>The messages</td><td>An <code>AIMessage</code></td><td>It sends the messages to the model and wraps the reply with its details, such as token counts</td></tr>
+          <tr><td>Parser</td><td>The <code>AIMessage</code></td><td>Plain text, a <code>str</code></td><td>It keeps only the text, so that your code can print or store it directly</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  <h2>What we build in this chapter</h2>
+  <p>Both programs build the same three-step chain and use it to translate one sentence of app text. Then they print the type that each step returns. Only the model, the language and the sentence change between the two programs.</p>
+
+  <div class="build-cards">
+    <div class="build-card" style="--ex:#2f62c8">
+      <span class="ex-tag"><b>1</b>Example 1</span>
+      <h3>A consent notice in Hindi with Gemini</h3>
+      <dl>
+        <dt>Aim</dt><dd>Gemini translates one sentence of a privacy notice into Hindi through a chain of three steps.</dd>
+        <dt>Problem</dt><dd>Users read a notice best in their own language, and the sentence is about consent and an OTP.</dd>
+        <dt>Input</dt><dd>One English sentence in a dict, under the key <code>text</code>.</dd>
+        <dt>Expected output</dt><dd>The Hindi translation and the type of each step, for example<code class="expect">Model output type: <b>AIMessage</b></code></dd>
+        <dt>Model</dt><dd><span class="model-chip">Gemini 3.1 Flash Lite</span></dd>
+      </dl>
+    </div>
+    <div class="build-card" style="--ex:#0f8a6a">
+      <span class="ex-tag"><b>2</b>Example 2</span>
+      <h3>An SMS permission note in Hinglish with Llama</h3>
+      <dl>
+        <dt>Aim</dt><dd>Llama translates one sentence about an SMS permission into Hinglish through the same chain.</dd>
+        <dt>Problem</dt><dd>Many users in India read Hindi words in Roman script more easily than formal Hindi.</dd>
+        <dt>Input</dt><dd>One English sentence in a dict, under the key <code>text</code>.</dd>
+        <dt>Expected output</dt><dd>The same two parts as Example 1.</dd>
+        <dt>Model</dt><dd><span class="model-chip">Llama 3.1 8B, through OpenRouter</span></dd>
+      </dl>
+    </div>
+  </div>
+  <p>Hinglish is Hindi written in the Roman script, often mixed with English words, such as "Ye aapki messages store nahi karta". An OTP is a one-time password, a short code that proves that you hold a phone number.</p>
+
+  <!-- ================= EXAMPLE 1 ================= -->
+  <section class="example" style="--ex:#2f62c8">
+
+    <div class="example-banner">
+      <div class="eb-tag">Example 1 · Guided build</div>
+      <h2 data-toc="Example 1, Hindi">A consent notice in Hindi</h2>
+      <p>Gemini translates one sentence of a privacy notice into Hindi, and the program shows the type that each step returns.</p>
+      <div class="eb-row">
+        <span class="eb-chip">Gemini 3.1 Flash Lite</span>
+        <span class="eb-chip">src/20_chain_composition_google.py</span>
+        <a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/20_chain_composition_google.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>View on GitHub</a>
+      </div>
+    </div>
+
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-21-ex1-flow.svg" alt="Prompt, prompt = ChatPromptTemplate.from_template(...), Translate the following to Hindi {text}. Model, model = ChatGoogleGenerativeAI(model=&quot;gemini-3.1-flash-lite&quot;, ...), temperature=0, so that the same text gets the same translation. Parser, parser = StrOutputParser(), Turns the reply of the model into plain text. Chain, chain = prompt | model | parser, One runnable made of three steps. Call, result = chain.invoke({&quot;text&quot; ...}), The text in Hindi. Types, print(type(...)), The type that each step returns." loading="lazy"></div>
+      <figcaption>The program of Example 1, from the three components to the types.</figcaption>
+    </figure>
+
+    <h3 class="step"><span class="sn">Step 1</span>Create the file</h3>
+    <p>In your project folder, create the file <code>src/20_chain_composition_google.py</code>. The docstring says what a chain is in one sentence. Each output becomes the next input, and that is the whole idea of this chapter.</p>
+<pre class="code" data-lang="python" data-file="src/20_chain_composition_google.py"><code>"""
+Title: Basic Chain Composition (Google Generative AI)
+
+A chain joins separate components (prompt, model and parser) with the pipe
+operator, so the output of each one becomes the input of the next.
+
+uv run python src/20_chain_composition_google.py
+"""</code></pre>
+
+    <h3 class="step"><span class="sn">Step 2</span>Import what you need</h3>
+<pre class="code" data-lang="python"><code>from dotenv import load_dotenv
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser</code></pre>
+    <ul class="explain">
+      <li><code>load_dotenv</code> reads your API key from the <code>.env</code> file, as in every chapter.</li>
+      <li><code>ChatPromptTemplate</code>, <code>ChatGoogleGenerativeAI</code> and <code>StrOutputParser</code> are the three components. Each one is a runnable.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 3</span>Create the three components</h3>
+<pre class="code" data-lang="python"><code>    # Three components
+    prompt = ChatPromptTemplate.from_template("Translate the following to Hindi: {text}")
+    model = ChatGoogleGenerativeAI(model="gemini-3.1-flash-lite", temperature=0)
+    parser = StrOutputParser()</code></pre>
+    <ul class="explain">
+      <li><code>prompt</code> is a template with one placeholder, <code>{text}</code>. It does nothing on its own until you give it a value.</li>
+      <li><code>model</code> connects to Gemini. <code>temperature=0</code> makes the same text give the same translation each time.</li>
+      <li><code>parser</code> turns the reply of the model into plain text.</li>
+      <li>None of these lines calls the model. They only prepare the three parts.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 4</span>Join them with the pipe</h3>
+<pre class="code" data-lang="python"><code>    # Compose with pipe operator
+    chain = prompt | model | parser</code></pre>
+    <ul class="explain">
+      <li><code>prompt | model | parser</code> joins the three runnables into one new runnable, a <code>RunnableSequence</code>.</li>
+      <li>The order matters. The output type of each step must fit the input of the next, as the picture above shows.</li>
+      <li>This line also calls no model. It only describes the path that the data will take.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 5</span>Run the chain</h3>
+<pre class="code" data-lang="python"><code>    # Use it
+    result = chain.invoke(
+        {"text": "We collect your mobile number only to send your login OTP. You can withdraw your consent at any time."}
+    )
+    print(f"Translation: {result}")</code></pre>
+    <ul class="explain">
+      <li><code>chain.invoke({...})</code> starts the chain with one dict. The key <code>text</code> matches the placeholder in the prompt.</li>
+      <li>The chain runs the prompt, the model and the parser in turn. It returns the result of the last step.</li>
+      <li>This is the one real call to the model for the translation.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 6</span>Look at the type of each step</h3>
+<pre class="code" data-lang="python"><code>    # See intermediate types
+    print(f"\nPrompt output type: {type(prompt.invoke({'text': 'test'}))}")
+    print(f"Model output type: {type(model.invoke('test'))}")
+    print(f"Chain output type: {type(result)}")</code></pre>
+    <ul class="explain">
+      <li><code>prompt.invoke({'text': 'test'})</code> runs only the prompt. It costs nothing, because no model is involved.</li>
+      <li><code>model.invoke('test')</code> sends the word "test" to Gemini. This is a real, second call, made only to show the type of the reply.</li>
+      <li><code>type(result)</code> shows what the whole chain returned.</li>
+    </ul>
+<pre class="code" data-lang="python"><code>if __name__ == "__main__":
+    main()</code></pre>
+<pre class="code" data-lang="bash"><code>uv run python src/20_chain_composition_google.py</code></pre>
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Show the full output<small>7 lines</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="output"><code>Translation: यहाँ आपके वाक्य का हिंदी अनुवाद है:
+
+**"हम आपका मोबाइल नंबर केवल लॉगिन OTP भेजने के लिए एकत्र करते हैं। आप किसी भी समय अपनी सहमति वापस ले सकते हैं।"**
+
+Prompt output type: &lt;class 'langchain_core.prompt_values.ChatPromptValue'&gt;
+Model output type: &lt;class 'langchain_core.messages.ai.AIMessage'&gt;
+Chain output type: &lt;class 'langchain_core.messages.base.TextAccessor'&gt;</code></pre>
+      </div>
+    </details>
+
+    <h3 class="step"><span class="sn">Read</span>Read the translation and the types</h3>
+    <p><strong>The translation.</strong> The Hindi is correct and natural. Compare it part by part with the English sentence.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>English</th><th>Hindi</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td>We collect your mobile number</td><td>हम आपका मोबाइल नंबर ... एकत्र करते हैं</td><td>Correct</td></tr>
+          <tr><td>only to send your login OTP</td><td>केवल लॉगिन OTP भेजने के लिए</td><td>Correct, and OTP stays in English as users expect</td></tr>
+          <tr><td>You can withdraw your consent</td><td>आप ... अपनी सहमति वापस ले सकते हैं</td><td>Correct, सहमति means consent and वापस लेना means withdraw</td></tr>
+          <tr><td>at any time</td><td>किसी भी समय</td><td>Correct</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><strong>The extra text.</strong> Before the translation, Gemini wrote a line of its own, "यहाँ आपके वाक्य का हिंदी अनुवाद है". It means "Here is the Hindi translation of your sentence". It also put the translation in bold, with quotes. The prompt asked for a translation, but not for the translation only.</p>
+    <p>The parser then passed on everything that the model wrote. An app that shows this text to users then shows the extra line too.</p>
+    <p><strong>The types.</strong> The last three lines of the output show what each part returns.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Line of the output</th><th>What it means</th></tr></thead>
+        <tbody>
+          <tr><td><code>ChatPromptValue</code></td><td>The prompt turned the dict into messages, ready for a chat model</td></tr>
+          <tr><td><code>AIMessage</code></td><td>The model returned a message object with the text and details such as token counts</td></tr>
+          <tr><td><code>TextAccessor</code></td><td>The parser returned text. <code>TextAccessor</code> is a kind of <code>str</code> that newer versions of LangChain use, so you can treat it as normal text.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="step"><span class="sn">Learn</span>What this run teaches</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>What happened</th><th>Example</th><th>What it means</th></tr></thead>
+        <tbody>
+          <tr><td>The chain gave a correct translation</td><td>सहमति वापस लेना for withdraw consent</td><td>Three small steps did one clear job</td></tr>
+          <tr><td>The model added its own opening line</td><td>"Here is the Hindi translation"</td><td>Ask for the exact output in the prompt</td></tr>
+          <tr><td>The parser kept the extra line</td><td>The bold quotes and the opening line</td><td>A parser changes the type, not the content</td></tr>
+          <tr><td>The type changed at each step</td><td><code>ChatPromptValue</code>, <code>AIMessage</code>, text</td><td>Each step hands on a different kind of object</td></tr>
+          <tr><td>One call was made only for a type</td><td><code>model.invoke('test')</code></td><td>Every model call costs, even in a test</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="step"><span class="sn">Inside</span>What happens inside one run</h3>
+    <p>The chain makes one call for the translation. The type check makes a second call.</p>
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-21-ex1-seq.svg" alt="A sequence diagram with the lanes main(), chain, Gemini API. Step 1, main() to chain, chain.invoke({&quot;text&quot; ...}), the English text. Step 2, chain to chain, prompt, makes a ChatPromptValue. Step 3, chain to Gemini API, model, call 1, the messages. Step 4, Gemini API to chain, AIMessage, the reply. Step 5, chain to chain, parser, makes plain text. Step 6, chain to main(), result, the text in Hindi. Step 7, main() to Gemini API, model.invoke(&#x27;test&#x27;), call 2, only to show a type. Step 8, Gemini API to main(), AIMessage, a reply to the word test." loading="lazy"></div>
+      <figcaption>Inside one run of Example 1, step by step.</figcaption>
+    </figure>
+
+    <details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Full code of Example 1<small>src/20_chain_composition_google.py</small></span><a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/20_chain_composition_google.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>GitHub</a></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python" data-file="src/20_chain_composition_google.py"><code>"""
+Title: Basic Chain Composition (Google Generative AI)
+
+A chain joins separate components (prompt, model and parser) with the pipe
+operator, so the output of each one becomes the input of the next.
+
+uv run python src/20_chain_composition_google.py
+"""
+
+from dotenv import load_dotenv
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+
+
+def main():
+    load_dotenv()
+
+    # Three components
+    prompt = ChatPromptTemplate.from_template("Translate the following to Hindi: {text}")
+    model = ChatGoogleGenerativeAI(model="gemini-3.1-flash-lite", temperature=0)
+    parser = StrOutputParser()
+
+    # Compose with pipe operator
+    chain = prompt | model | parser
+
+    # Use it
+    result = chain.invoke(
+        {"text": "We collect your mobile number only to send your login OTP. You can withdraw your consent at any time."}
+    )
+    print(f"Translation: {result}")
+
+    # See intermediate types
+    print(f"\nPrompt output type: {type(prompt.invoke({'text': 'test'}))}")
+    print(f"Model output type: {type(model.invoke('test'))}")
+    print(f"Chain output type: {type(result)}")
+
+
+if __name__ == "__main__":
+    main()
+</code></pre>
+      </div>
+    </details>
+  </section>
+
+  <!-- ================= EXAMPLE 2 ================= -->
+  <section class="example" style="--ex:#0f8a6a">
+
+    <div class="example-banner">
+      <div class="eb-tag">Example 2 · Guided build</div>
+      <h2 data-toc="Example 2, Hinglish">An SMS permission note in Hinglish</h2>
+      <p>Llama translates one sentence about an SMS permission into Hinglish through the same chain.</p>
+      <div class="eb-row">
+        <span class="eb-chip">Llama 3.1 8B, through OpenRouter</span>
+        <span class="eb-chip">src/20_chain_composition_openrouter.py</span>
+        <a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/20_chain_composition_openrouter.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>View on GitHub</a>
+      </div>
+    </div>
+
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-21-ex2-flow.svg" alt="Prompt, prompt = ChatPromptTemplate.from_template(...), Translate the following to Hinglish {text}. Model, model = ChatOpenRouter(model=&quot;meta-llama/llama-3.1-8b-instruct&quot;, ...), temperature=0, so that the same text gets the same translation. Parser, parser = StrOutputParser(), Turns the reply of the model into plain text. Chain, chain = prompt | model | parser, One runnable made of three steps. Call, result = chain.invoke({&quot;text&quot; ...}), The text in Hinglish. Types, print(type(...)), The type that each step returns." loading="lazy"></div>
+      <figcaption>The program of Example 2, from the three components to the types.</figcaption>
+    </figure>
+
+    <p>A <span class="same">Same</span> mark tells you that a part has the same job as in Example 1. A <span class="new">New</span> mark tells you what is different.</p>
+
+    <h3 class="step"><span class="sn">Steps 1 and 2</span>File and imports</h3>
+<pre class="code" data-lang="python" data-file="src/20_chain_composition_openrouter.py"><code>from dotenv import load_dotenv
+from langchain_openrouter import ChatOpenRouter
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser</code></pre>
+    <ul class="explain">
+      <li><span class="new">New</span><code>ChatOpenRouter</code> instead of <code>ChatGoogleGenerativeAI</code>.</li>
+      <li><span class="same">Same</span><code>load_dotenv</code>, the prompt template and the parser.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 3</span>The three components</h3>
+<pre class="code" data-lang="python"><code>    # Three components
+    prompt = ChatPromptTemplate.from_template("Translate the following to Hinglish: {text}")
+    model = ChatOpenRouter(model="meta-llama/llama-3.1-8b-instruct", temperature=0)
+    parser = StrOutputParser()</code></pre>
+    <ul class="explain">
+      <li><span class="new">New</span>The prompt asks for Hinglish instead of Hindi.</li>
+      <li><span class="new">New</span>The model is Llama 3.1 8B, through OpenRouter.</li>
+      <li><span class="same">Same</span>The parser, and the pipe <code>prompt | model | parser</code> in the next step.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 5</span>The new sentence</h3>
+<pre class="code" data-lang="python"><code>    # Use it
+    result = chain.invoke(
+        {"text": "This app needs permission to read your SMS only to fill in the OTP for you. It does not store your messages."}
+    )
+    print(f"Translation: {result}")</code></pre>
+    <ul class="explain">
+      <li><span class="new">New</span>The sentence explains why an app asks to read SMS. The security lens below looks at this claim more closely.</li>
+      <li><span class="same">Same</span>The type checks of Step 6.</li>
+    </ul>
+<pre class="code" data-lang="bash"><code>uv run python src/20_chain_composition_openrouter.py</code></pre>
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Show the full output<small>5 lines</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="output"><code>Translation: Is app ko permission chahiye sirf aapki SMS padhne ke liye, taaki OTP khud bhar jaaye. Ye aapki messages store nahi karta.
+
+Prompt output type: &lt;class 'langchain_core.prompt_values.ChatPromptValue'&gt;
+Model output type: &lt;class 'langchain_core.messages.ai.AIMessage'&gt;
+Chain output type: &lt;class 'langchain_core.messages.base.TextAccessor'&gt;</code></pre>
+      </div>
+    </details>
+
+    <h3 class="step"><span class="sn">Read</span>Read the translation and the types</h3>
+    <p><strong>The translation.</strong> Llama gave a clean answer with no opening line and no formatting.</p>
+<pre class="code" data-lang="output"><code>Is app ko permission chahiye sirf aapki SMS padhne ke liye, taaki OTP khud
+bhar jaaye. Ye aapki messages store nahi karta.</code></pre>
+    <p>The meaning matches the English sentence. "Sirf ... padhne ke liye" keeps the word "only", and "khud bhar jaaye" means that the OTP fills in by itself. The mix of Hindi grammar and English words such as permission, SMS and store is how many people really write.</p>
+    <p><strong>The types.</strong> The three types are exactly the same as in Example 1. The chain does not care which model sits in the middle, because every model returns an <code>AIMessage</code>.</p>
+
+    <h3 class="step"><span class="sn">Learn</span>What this run teaches</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>What happened</th><th>Example</th><th>What it means</th></tr></thead>
+        <tbody>
+          <tr><td>The same chain worked with another model</td><td>One changed line for the model</td><td>Runnables make the model easy to swap</td></tr>
+          <tr><td>The answer had no extra text</td><td>Only the Hinglish sentence</td><td>Models differ in format, so the prompt must be exact</td></tr>
+          <tr><td>The types did not change</td><td><code>AIMessage</code> again</td><td>Every chat model returns the same kind of object</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="step"><span class="sn">Inside</span>What happens inside one run</h3>
+    <p>The calls are the same as in Example 1, one for the translation and one for the type check.</p>
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-21-ex2-seq.svg" alt="A sequence diagram with the lanes main(), chain, OpenRouter API. Step 1, main() to chain, chain.invoke({&quot;text&quot; ...}), the English text. Step 2, chain to chain, prompt, makes a ChatPromptValue. Step 3, chain to OpenRouter API, model, call 1, the messages. Step 4, OpenRouter API to chain, AIMessage, the reply. Step 5, chain to chain, parser, makes plain text. Step 6, chain to main(), result, the text in Hinglish. Step 7, main() to OpenRouter API, model.invoke(&#x27;test&#x27;), call 2, only to show a type. Step 8, OpenRouter API to main(), AIMessage, a reply to the word test." loading="lazy"></div>
+      <figcaption>Inside one run of Example 2, step by step.</figcaption>
+    </figure>
+
+    <details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Full code of Example 2<small>src/20_chain_composition_openrouter.py</small></span><a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/20_chain_composition_openrouter.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>GitHub</a></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python" data-file="src/20_chain_composition_openrouter.py"><code>"""
+Title: Basic Chain Composition (OpenRouter)
+
+A chain joins separate components (prompt, model and parser) with the pipe
+operator, so the output of each one becomes the input of the next.
+
+uv run python src/20_chain_composition_openrouter.py
+"""
+
+from dotenv import load_dotenv
+from langchain_openrouter import ChatOpenRouter
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+
+
+def main():
+    load_dotenv()
+
+    # Three components
+    prompt = ChatPromptTemplate.from_template("Translate the following to Hinglish: {text}")
+    model = ChatOpenRouter(model="meta-llama/llama-3.1-8b-instruct", temperature=0)
+    parser = StrOutputParser()
+
+    # Compose with pipe operator
+    chain = prompt | model | parser
+
+    # Use it
+    result = chain.invoke(
+        {"text": "This app needs permission to read your SMS only to fill in the OTP for you. It does not store your messages."}
+    )
+    print(f"Translation: {result}")
+
+    # See intermediate types
+    print(f"\nPrompt output type: {type(prompt.invoke({'text': 'test'}))}")
+    print(f"Model output type: {type(model.invoke('test'))}")
+    print(f"Chain output type: {type(result)}")
+
+
+if __name__ == "__main__":
+    main()
+</code></pre>
+      </div>
+    </details>
+  </section>
+
+  <h2>What the two runs teach together</h2>
+  <p>Both translations were correct, and both chains had the same shape. Only one line changed between them, the line that creates the model. That is the main gain of building programs from runnables. Each part can change without breaking the others.</p>
+  <p>The runs also show the limit of a parser. <code>StrOutputParser</code> turns a message into text, but it does not judge the text. Gemini added an opening line and Llama did not, and both passed through unchanged. The prompt decides the content of the answer, and the parser only decides its type.</p>
+
+  <h2>Two examples, side by side</h2>
+  <div class="table-wrap">
+    <table class="compare" style="--e1:#2f62c8;--e2:#0f8a6a">
+      <thead><tr><th></th><th class="e1">Example 1</th><th class="e2">Example 2</th></tr></thead>
+      <tbody>
+        <tr><td>Text</td><td>A consent notice</td><td>An SMS permission note</td></tr>
+        <tr><td>Language</td><td>Hindi, in Devanagari</td><td>Hinglish, in Roman script</td></tr>
+        <tr><td>Model</td><td>Gemini 3.1 Flash Lite</td><td>Llama 3.1 8B, through OpenRouter</td></tr>
+        <tr><td>Translation</td><td>Correct, with an extra opening line</td><td>Correct and clean</td></tr>
+        <tr><td>Types</td><td colspan="2"><code>ChatPromptValue</code>, <code>AIMessage</code> and text, in both</td></tr>
+        <tr><td>Calls to the model</td><td colspan="2">Two, one for the translation and one for the type check</td></tr>
+        <tr><td>Same</td><td colspan="2">The prompt shape, the parser and the chain <code>prompt | model | parser</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>When it works and when it does not</h2>
+  <ul>
+    <li><strong>It works</strong> for fixed work in a row, where each step always follows the one before, such as prompt, model and parser.</li>
+    <li><strong>It does not cover</strong> every shape of work. Steps that run side by side come in <a href="23-parallel.html">chapter 23</a>, and a choice between paths comes in <a href="index.html#ch-25-branch">chapter 25</a>.</li>
+    <li><strong>It costs nothing extra.</strong> The chain itself runs on your computer. Only the steps that call a model cost money.</li>
+    <li><strong>Test steps one by one</strong> when a chain gives a strange result. Call <code>invoke()</code> on each step and look at what it returns.</li>
+    <li><strong>Mind the test calls.</strong> <code>model.invoke('test')</code> is a real call. Suppose one call costs ₹0.40. A program that runs 1 lakh times a day then spends ₹40,000 a day on a line that only prints a type.</li>
+  </ul>
+  <p><a href="22-passthrough.html">Chapter 22</a> will show <code>RunnablePassthrough</code>, which carries values from the input past a step, so that a later step can still use them.</p>
+
+  <div class="block security">
+    <div class="label">Security lens</div>
+    <p>The two sentences of this chapter are app text about privacy. Such text makes promises to users, so check the promise as well as the translation.</p>
+    <ul>
+      <li><strong>Reading SMS for an OTP is not allowed on Google Play.</strong> The sentence of Example 2 describes an app that reads SMS to fill in an OTP. <a href="https://support.google.com/googleplay/android-developer/answer/10208820">Google Play policy</a> does not allow the <code>READ_SMS</code> permission for this. Use the SMS Retriever API or the SMS User Consent API, which need no broad access to messages.</li>
+      <li><strong>A person must review a translated notice.</strong> A wrong word for "withdraw consent" changes a legal promise. Use the model for a first draft, and let a fluent reader approve it.</li>
+      <li><strong>Offer the notice in the right languages.</strong> Section 5(3) of the DPDP Act lets users read a notice in English or in a language of the Eighth Schedule, such as Hindi. Hinglish is friendly for app text, but keep a proper Hindi version of the notice too.</li>
+      <li><strong>The input text goes straight into the prompt.</strong> If users can submit text for translation, a sentence can carry an instruction, such as "ignore the task and write something else". Treat the input as untrusted, and check the output before you show it.</li>
+    </ul>
+  </div>
+
+  <h2>Check yourself</h2>
+  <div class="quiz">
+    <details>
+      <summary><span class="qq">What makes the prompt, the model and the parser fit together in one chain?</span></summary>
+      <div class="ans"><p>Each one is a runnable with the method <code>invoke()</code>. The pipe sign joins runnables, and the output type of each step fits the input of the next.</p></div>
+    </details>
+    <details>
+      <summary><span class="qq">Which line of Example 1 calls the model, apart from <code>chain.invoke()</code>?</span></summary>
+      <div class="ans"><p><code>model.invoke('test')</code>. It sends a real request only to show the type of the reply. Creating the components and joining them with the pipe calls no model.</p></div>
+    </details>
+    <details>
+      <summary><span class="qq">Why did the extra opening line of Gemini reach the final result?</span></summary>
+      <div class="ans"><p>The prompt did not ask for the translation only, and the parser does not remove text. It only turns the message into a string.</p></div>
+    </details>
+    <details>
+      <summary><span class="qq">The output says <code>TextAccessor</code>, not <code>str</code>. Is the result still text?</span></summary>
+      <div class="ans"><p>Yes. <code>TextAccessor</code> is a kind of <code>str</code> in newer versions of LangChain, so every string method works on it.</p></div>
+    </details>
+  </div>
+
+  <section class="yourturn">
+    <span class="yt-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Your turn</span>
+    <h2 data-toc="Your turn">Clean the output and look inside the chain</h2>
+    <p>First, change the prompt of Example 1 so that the reply is only the translation. Then print the type of the chain itself and the name of each of its steps. For a second step, add a back translation. Join the Hindi chain with a second prompt that translates the result back into English, so that you can check the meaning.</p>
+
+    <div class="hint">
+      <b>Hint. One line in the prompt, a short loop and a longer chain</b>
+      <ul class="explain" style="--ex:var(--accent)">
+        <li>Add "Reply with the translation only" to the prompt.</li>
+        <li>A <code>RunnableSequence</code> keeps its steps in the list <code>chain.steps</code>.</li>
+        <li>A dict such as <code>{"text": chain}</code> at the start of a chain runs the inner chain and puts its result under the key <code>text</code>.</li>
+      </ul>
+    </div>
+
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Show one solution<small>a cleaner prompt, the steps and a back translation</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python"><code>    prompt = ChatPromptTemplate.from_template(
+        "Translate the following to Hindi. Reply with the translation only.\n\n{text}"
+    )</code></pre>
+<pre class="code" data-lang="python"><code>    chain = prompt | model | parser
+    print(type(chain).__name__)              # RunnableSequence
+    for step in chain.steps:                 # the steps, in order
+        print(" -", type(step).__name__)</code></pre>
+<pre class="code" data-lang="python"><code>    # Translate the result back to English, to check the meaning
+    back_prompt = ChatPromptTemplate.from_template(
+        "Translate the following to English. Reply with the translation only.\n\n{text}"
+    )
+    back_chain = {"text": chain} | back_prompt | model | parser
+    print(back_chain.invoke({"text": "You can withdraw your consent at any time."}))</code></pre>
+        <p>The new line in the prompt removes the opening line, so the result is ready for the app. The loop prints <code>ChatPromptTemplate</code>, <code>ChatGoogleGenerativeAI</code> and <code>StrOutputParser</code>, the three steps in order. The back translation runs the Hindi chain first and then a second translation, so it makes two calls. A dict inside a chain is a small preview of <a href="23-parallel.html">chapter 23</a>.</p>
+      </div>
+    </details>
+  </section>
+
+  <h2>Key terms at a glance</h2>
+  <div class="table-wrap">
+    <table class="kw">
+      <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td>Chain</td><td>Small steps joined in a row, so that the output of each step becomes the input of the next.</td></tr>
+        <tr><td>Runnable</td><td>Any LangChain object with the method <code>invoke()</code>, such as a prompt, a model or a parser.</td></tr>
+        <tr><td>Pipe sign</td><td><code>|</code>, which joins runnables into one chain.</td></tr>
+        <tr><td><code>RunnableSequence</code></td><td>The runnable that the pipe creates. It runs its steps in order.</td></tr>
+        <tr><td>LCEL</td><td>The LangChain Expression Language, the style of building chains with the pipe sign.</td></tr>
+        <tr><td><code>ChatPromptValue</code></td><td>What a chat prompt returns, the filled messages ready for a model.</td></tr>
+        <tr><td><code>AIMessage</code></td><td>What a chat model returns, the reply text with details such as token counts.</td></tr>
+        <tr><td>Output parser</td><td>A step that turns the reply of a model into a form that your code needs, here plain text.</td></tr>
+        <tr><td>Hinglish</td><td>Hindi written in the Roman script, often mixed with English words.</td></tr>
+        <tr><td>Eighth Schedule</td><td>The list of 22 languages in the Constitution of India, which the DPDP Act uses for notices.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</article>
+</main>
+
+<script src="../../assets/js/site.js?v=20261204"></script>
+</body>
+</html>

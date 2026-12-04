@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 552" font-family="Inter, system-ui, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">Inside one run of Example 1</title>
+  <desc id="d">A sequence diagram with the lanes main(), chain, Gemini API. Step 1, main() to chain, chain.invoke({&quot;text&quot; ...}), the English text. Step 2, chain to chain, prompt, makes a ChatPromptValue. Step 3, chain to Gemini API, model, call 1, the messages. Step 4, Gemini API to chain, AIMessage, the reply. Step 5, chain to chain, parser, makes plain text. Step 6, chain to main(), result, the text in Hindi. Step 7, main() to Gemini API, model.invoke(&#x27;test&#x27;), call 2, only to show a type. Step 8, Gemini API to main(), AIMessage, a reply to the word test.</desc>
+  <defs><marker id="m0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#1c2230"/></marker><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#4a5263"/></marker><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#7b8292"/></marker><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#2f62c8"/></marker><marker id="m4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#0f8a6a"/></marker><marker id="m5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#7a4fc2"/></marker><marker id="m6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#b7791f"/></marker><marker id="m7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#c2552d"/></marker><marker id="m8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#5d6b7e"/></marker></defs>
+<rect x="15" y="18" width="150" height="42" rx="10" fill="#eef0f3" stroke="#5d6b7e" stroke-width="1.4"/>
+<text x="90" y="44" font-size="11.8" fill="#3f4a59" text-anchor="middle" font-family="JetBrains Mono, monospace" font-weight="700">main()</text>
+<line x1="90" y1="60" x2="90" y2="536" stroke="#d9d4c7" stroke-width="1.6" stroke-dasharray="5 5"/>
+<rect x="365" y="18" width="150" height="42" rx="10" fill="#e3f4ee" stroke="#0f8a6a" stroke-width="1.4"/>
+<text x="440" y="44" font-size="11.8" fill="#0b6650" text-anchor="middle" font-family="JetBrains Mono, monospace" font-weight="700">chain</text>
+<line x1="440" y1="60" x2="440" y2="536" stroke="#d9d4c7" stroke-width="1.6" stroke-dasharray="5 5"/>
+<rect x="715" y="18" width="150" height="42" rx="10" fill="#eef3fb" stroke="#2f62c8" stroke-width="1.4"/>
+<text x="790" y="44" font-size="12.3" fill="#1f4a9e" text-anchor="middle" font-weight="700">Gemini API</text>
+<line x1="790" y1="60" x2="790" y2="536" stroke="#d9d4c7" stroke-width="1.6" stroke-dasharray="5 5"/>
+<path d="M94 98 L 434 98" fill="none" stroke="#5d6b7e" stroke-width="1.7" marker-end="url(#m8)"/>
+<circle cx="108" cy="85" r="10" fill="#5d6b7e"/>
+<text x="108" y="88.96" font-size="11" fill="#fff" text-anchor="middle" font-weight="700">1</text>
+<text x="124" y="90" font-size="12" fill="#3f4a59" text-anchor="start" font-family="JetBrains Mono, monospace" font-weight="700">chain.invoke({&quot;text&quot;: ...})</text>
+<text x="124" y="114" font-size="11.3" fill="#4a5263" text-anchor="start">the English text</text>
+<path d="M440 144 h34 v18 h-30" fill="none" stroke="#0f8a6a" stroke-width="1.6"/>
+<path d="M448 162 L 442 162" fill="none" stroke="#0f8a6a" stroke-width="1.6" marker-end="url(#m4)"/>
+<circle cx="496" cy="153" r="10" fill="#0f8a6a"/>
+<text x="496" y="156.96" font-size="11" fill="#fff" text-anchor="middle" font-weight="700">2</text>
+<text x="512" y="157" font-size="12" fill="#0b6650" text-anchor="start" font-weight="700">prompt</text>
+<text x="512" y="173" font-size="11.3" fill="#4a5263" text-anchor="start">makes a ChatPromptValue</text>
+<path d="M444 210 L 784 210" fill="none" stroke="#0f8a6a" stroke-width="1.7" marker-end="url(#m4)"/>
+<circle cx="458" cy="197" r="10" fill="#0f8a6a"/>
+<text x="458" y="200.96" font-size="11" fill="#fff" text-anchor="middle" font-weight="700">3</text>
+<text x="474" y="202" font-size="12" fill="#0b6650" text-anchor="start" font-weight="700">model, call 1</text>
+<text x="474" y="226" font-size="11.3" fill="#4a5263" text-anchor="start">the messages</text>
+<path d="M786 266 L 446 266" fill="none" stroke="#2f62c8" stroke-width="1.7" stroke-dasharray="6 4" marker-end="url(#m3)"/>
+<circle cx="458" cy="253" r="10" fill="#2f62c8"/>
+<text x="458" y="256.96" font-size="11" fill="#fff" text-anchor="middle" font-weight="700">4</text>
+<text x="474" y="258" font-size="12" fill="#1f4a9e" text-anchor="start" font-weight="700">AIMessage</text>
+<text x="474" y="282" font-size="11.3" fill="#4a5263" text-anchor="start">the reply</text>
+<path d="M440 312 h34 v18 h-30" fill="none" stroke="#0f8a6a" stroke-width="1.6"/>
+<path d="M448 330 L 442 330" fill="none" stroke="#0f8a6a" stroke-width="1.6" marker-end="url(#m4)"/>
+<circle cx="496" cy="321" r="10" fill="#0f8a6a"/>
+<text x="496" y="324.96" font-size="11" fill="#fff" text-anchor="middle" font-weight="700">5</text>
+<text x="512" y="325" font-size="12" fill="#0b6650" text-anchor="start" font-weight="700">parser</text>
+<text x="512" y="341" font-size="11.3" fill="#4a5263" text-anchor="start">makes plain text</text>
+<path d="M436 378 L 96 378" fill="none" stroke="#0f8a6a" stroke-width="1.7" stroke-dasharray="6 4" marker-end="url(#m4)"/>
+<circle cx="108" cy="365" r="10" fill="#0f8a6a"/>
+<text x="108" y="368.96" font-size="11" fill="#fff" text-anchor="middle" font-weight="700">6</text>
+<text x="124" y="370" font-size="12" fill="#0b6650" text-anchor="start" font-weight="700">result</text>
+<text x="124" y="394" font-size="11.3" fill="#4a5263" text-anchor="start">the text in Hindi</text>
+<path d="M94 434 L 784 434" fill="none" stroke="#5d6b7e" stroke-width="1.7" marker-end="url(#m8)"/>
+<circle cx="108" cy="421" r="10" fill="#5d6b7e"/>
+<text x="108" y="424.96" font-size="11" fill="#fff" text-anchor="middle" font-weight="700">7</text>
+<text x="124" y="426" font-size="12" fill="#3f4a59" text-anchor="start" font-family="JetBrains Mono, monospace" font-weight="700">model.invoke(&#x27;test&#x27;), call 2</text>
+<text x="124" y="450" font-size="11.3" fill="#4a5263" text-anchor="start">only to show a type</text>
+<path d="M786 490 L 96 490" fill="none" stroke="#2f62c8" stroke-width="1.7" stroke-dasharray="6 4" marker-end="url(#m3)"/>
+<circle cx="108" cy="477" r="10" fill="#2f62c8"/>
+<text x="108" y="480.96" font-size="11" fill="#fff" text-anchor="middle" font-weight="700">8</text>
+<text x="124" y="482" font-size="12" fill="#1f4a9e" text-anchor="start" font-weight="700">AIMessage</text>
+<text x="124" y="506" font-size="11.3" fill="#4a5263" text-anchor="start">a reply to the word test</text>
+</svg>
