@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 290" font-family="Inter, system-ui, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">Four tools for real calls to a model</title>
+  <desc id="d">Four panels. Retry, a call fails, so try it again, try 1 fails and try 2 works. Timeout, a call hangs, so stop waiting, after 30 seconds. Stream, a long answer, so show it as it comes, piece by piece. Batch, many inputs, so send them together, three inputs give three outputs in the same order.</desc>
+  <defs><marker id="m0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#1c2230"/></marker><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#4a5263"/></marker><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#7b8292"/></marker><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#2f62c8"/></marker><marker id="m4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#0f8a6a"/></marker><marker id="m5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#7a4fc2"/></marker><marker id="m6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#b7791f"/></marker><marker id="m7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#c2552d"/></marker><marker id="m8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#5d6b7e"/></marker></defs>
+<rect x="20" y="20" width="200" height="250" rx="14" fill="#fff" stroke="#c2552d" stroke-width="1.6"/>
+<rect x="20" y="20" width="200" height="40" rx="14" fill="#fbecec" stroke="#c2552d" stroke-width="1.6"/>
+<rect x="21" y="46" width="198" height="14" rx="0" fill="#fbecec"/>
+<text x="120" y="46" font-size="14.5" fill="#963f1f" text-anchor="middle" font-weight="700">Retry</text>
+<text x="120" y="86" font-size="12.2" fill="#4a5263" text-anchor="middle">A call fails</text>
+<rect x="40" y="120" width="70" height="30" rx="15" fill="#fbecec" stroke="#c2552d" stroke-width="1.2"/>
+<text x="75" y="139.32" font-size="12" fill="#963f1f" text-anchor="middle" font-weight="600">try 1</text>
+<text x="75" y="172" font-size="11.5" fill="#963f1f" text-anchor="middle" font-weight="600">fails</text>
+<path d="M114 135 L 126 135" fill="none" stroke="#1c2230" stroke-width="1.6" marker-end="url(#m0)"/>
+<rect x="130" y="120" width="70" height="30" rx="15" fill="#e3f4ee" stroke="#0f8a6a" stroke-width="1.2"/>
+<text x="165" y="139.32" font-size="12" fill="#0b6650" text-anchor="middle" font-weight="600">try 2</text>
+<text x="165" y="172" font-size="11.5" fill="#0b6650" text-anchor="middle" font-weight="600">works</text>
+<line x1="36" y1="212" x2="204" y2="212" stroke="#d9d4c7" stroke-width="1.2"/>
+<text x="120" y="242" font-size="13" fill="#963f1f" text-anchor="middle" font-weight="700">Try it again</text>
+<rect x="236" y="20" width="200" height="250" rx="14" fill="#fff" stroke="#b7791f" stroke-width="1.6"/>
+<rect x="236" y="20" width="200" height="40" rx="14" fill="#fdf4e3" stroke="#b7791f" stroke-width="1.6"/>
+<rect x="237" y="46" width="198" height="14" rx="0" fill="#fdf4e3"/>
+<text x="336" y="46" font-size="14.5" fill="#8a5a12" text-anchor="middle" font-weight="700">Timeout</text>
+<text x="336" y="86" font-size="12.2" fill="#4a5263" text-anchor="middle">A call hangs</text>
+<rect x="256" y="126" width="160" height="16" rx="8" fill="#f2efe8" stroke="#d9d4c7" stroke-width="1.2"/>
+<rect x="256" y="126" width="120" height="16" rx="8" fill="#fdf4e3" stroke="#b7791f" stroke-width="1.2"/>
+<line x1="376" y1="116" x2="376" y2="152" stroke="#8a5a12" stroke-width="2"/>
+<text x="376" y="172" font-size="11.5" fill="#8a5a12" text-anchor="middle" font-weight="600">30 s, stop</text>
+<line x1="252" y1="212" x2="420" y2="212" stroke="#d9d4c7" stroke-width="1.2"/>
+<text x="336" y="242" font-size="13" fill="#8a5a12" text-anchor="middle" font-weight="700">Stop waiting</text>
+<rect x="452" y="20" width="200" height="250" rx="14" fill="#fff" stroke="#2f62c8" stroke-width="1.6"/>
+<rect x="452" y="20" width="200" height="40" rx="14" fill="#eef3fb" stroke="#2f62c8" stroke-width="1.6"/>
+<rect x="453" y="46" width="198" height="14" rx="0" fill="#eef3fb"/>
+<text x="552" y="46" font-size="14.5" fill="#1f4a9e" text-anchor="middle" font-weight="700">Stream</text>
+<text x="552" y="86" font-size="12.2" fill="#4a5263" text-anchor="middle">A long answer</text>
+<rect x="470" y="116" width="38" height="20" rx="6" fill="#eef3fb" stroke="#2f62c8" stroke-width="1.1"/>
+<rect x="512" y="128" width="38" height="20" rx="6" fill="#eef3fb" stroke="#2f62c8" stroke-width="1.1"/>
+<rect x="554" y="140" width="38" height="20" rx="6" fill="#eef3fb" stroke="#2f62c8" stroke-width="1.1"/>
+<rect x="596" y="152" width="38" height="20" rx="6" fill="#eef3fb" stroke="#2f62c8" stroke-width="1.1"/>
+<text x="552" y="186" font-size="11.5" fill="#1f4a9e" text-anchor="middle" font-weight="600">piece by piece</text>
+<line x1="468" y1="212" x2="636" y2="212" stroke="#d9d4c7" stroke-width="1.2"/>
+<text x="552" y="242" font-size="13" fill="#1f4a9e" text-anchor="middle" font-weight="700">Show it as it comes</text>
+<rect x="668" y="20" width="200" height="250" rx="14" fill="#fff" stroke="#0f8a6a" stroke-width="1.6"/>
+<rect x="668" y="20" width="200" height="40" rx="14" fill="#e3f4ee" stroke="#0f8a6a" stroke-width="1.6"/>
+<rect x="669" y="46" width="198" height="14" rx="0" fill="#e3f4ee"/>
+<text x="768" y="46" font-size="14.5" fill="#0b6650" text-anchor="middle" font-weight="700">Batch</text>
+<text x="768" y="86" font-size="12.2" fill="#4a5263" text-anchor="middle">Many inputs</text>
+<rect x="690" y="114" width="50" height="16" rx="5" fill="#e3f4ee" stroke="#0f8a6a" stroke-width="1.1"/>
+<text x="715" y="126" font-size="10.5" fill="#0b6650" text-anchor="middle" font-weight="600">in 1</text>
+<path d="M744 122 L 790 122" fill="none" stroke="#1c2230" stroke-width="1.3" marker-end="url(#m0)"/>
+<rect x="794" y="114" width="50" height="16" rx="5" fill="#e3f4ee" stroke="#0f8a6a" stroke-width="1.1"/>
+<text x="819" y="126" font-size="10.5" fill="#0b6650" text-anchor="middle" font-weight="600">out 1</text>
+<rect x="690" y="136" width="50" height="16" rx="5" fill="#e3f4ee" stroke="#0f8a6a" stroke-width="1.1"/>
+<text x="715" y="148" font-size="10.5" fill="#0b6650" text-anchor="middle" font-weight="600">in 2</text>
+<path d="M744 144 L 790 144" fill="none" stroke="#1c2230" stroke-width="1.3" marker-end="url(#m0)"/>
+<rect x="794" y="136" width="50" height="16" rx="5" fill="#e3f4ee" stroke="#0f8a6a" stroke-width="1.1"/>
+<text x="819" y="148" font-size="10.5" fill="#0b6650" text-anchor="middle" font-weight="600">out 2</text>
+<rect x="690" y="158" width="50" height="16" rx="5" fill="#e3f4ee" stroke="#0f8a6a" stroke-width="1.1"/>
+<text x="715" y="170" font-size="10.5" fill="#0b6650" text-anchor="middle" font-weight="600">in 3</text>
+<path d="M744 166 L 790 166" fill="none" stroke="#1c2230" stroke-width="1.3" marker-end="url(#m0)"/>
+<rect x="794" y="158" width="50" height="16" rx="5" fill="#e3f4ee" stroke="#0f8a6a" stroke-width="1.1"/>
+<text x="819" y="170" font-size="10.5" fill="#0b6650" text-anchor="middle" font-weight="600">out 3</text>
+<line x1="684" y1="212" x2="852" y2="212" stroke="#d9d4c7" stroke-width="1.2"/>
+<text x="768" y="242" font-size="13" fill="#0b6650" text-anchor="middle" font-weight="700">Send them together</text>
+</svg>

@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Retries, streaming and batches · AI Engineering · LearnInBits</title>
+  <meta name="description" content="Handle model calls that fail or hang, show answers word by word and run many inputs at once. Two guided builds use max_retries, timeout, stream() and batch().">
+  <!-- og:start -->
+  <meta property="og:site_name" content="LearnInBits">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Retries, streaming and batches · AI Engineering">
+  <meta property="og:description" content="Handle model calls that fail or hang, show answers word by word and run many inputs at once. Two guided builds use max_retries, timeout, stream() and batch().">
+  <meta property="og:url" content="https://learninbits.in/courses/ai-engineering/26-reliability.html">
+  <meta property="og:image" content="https://learninbits.in/assets/img/og/courses-ai-engineering-26-reliability.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Retries, streaming and batches · AI Engineering">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Retries, streaming and batches · AI Engineering">
+  <meta name="twitter:description" content="Handle model calls that fail or hang, show answers word by word and run many inputs at once. Two guided builds use max_retries, timeout, stream() and batch().">
+  <meta name="twitter:image" content="https://learninbits.in/assets/img/og/courses-ai-engineering-26-reliability.png">
+  <link rel="canonical" href="https://learninbits.in/courses/ai-engineering/26-reliability.html">
+  <!-- og:end -->
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,500;0,8..60,600;1,8..60,500&display=swap">
+  <link rel="stylesheet" href="../../assets/css/style.css?v=20261223">
+  <script>try{var t=localStorage.getItem("lib-theme");t=t?JSON.parse(t):(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="chapter" data-course="ai-engineering" data-id="26-reliability">
+
+<main id="main">
+<article>
+
+  <div class="block oneline">
+    <div class="label">In one line</div>
+    <p>Calls to a model sometimes fail or take a long time. Retries and timeouts deal with that. Streaming shows the answer word by word, as in a chat app, so the user does not wait for the full reply. A batch sends many inputs together.</p>
+  </div>
+
+  <section class="learn">
+    <h2>What you will learn</h2>
+    <ul>
+      <li>How to handle a model call that fails or hangs</li>
+      <li>Why the same setting can mean different things in different libraries</li>
+      <li>How to show the answer word by word, so the user does not wait for the full reply</li>
+      <li>How to run many inputs at once and keep them in order</li>
+    </ul>
+    <p class="needs">Read <a href="21-chain-composition.html">chapter 21</a> first. That chapter joined a prompt, a model and a parser into one chain.</p>
+  </section>
+
+  <h2>The idea</h2>
+  <p>Every chain so far called the model with <code>invoke()</code> and waited for the full answer. On a good day, that is enough. On a bad day, the server of the model is busy, the network drops or the reply takes too long. A real app needs a plan for those days.</p>
+  <p>Four simple tools cover the common cases. A <strong>retry</strong> sends a failed call again, because many failures last only a moment. A <strong>timeout</strong> stops the wait after a set time, so that a stuck call does not hold the program forever. <strong>Streaming</strong> shows the answer word by word, so that a person starts to read at once. A <strong>batch</strong> sends many inputs together, so that a long list finishes sooner.</p>
+  <p>Retries and timeouts are settings of the model. Streaming and batches are methods of the chain, next to <code>invoke()</code>.</p>
+
+  <div class="block analogy">
+    <div class="label">Real-life analogy</div>
+    <p>Think of a courier service. If nobody is home, the courier tries again, but only a few times. A parcel that stays stuck in transit does not keep you waiting forever, because the company marks it lost after a set time. The tracking page shows each step as soon as it takes place, so you do not wait in the dark. A shop hands over a hundred parcels in one pickup, not one at a time. Retry, timeout, stream and batch work the same way.</p>
+  </div>
+
+  <h2>The idea in one picture</h2>
+  <p>Each tool answers one problem of a real call.</p>
+  <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-26-idea.svg" alt="Four panels. Retry, a call fails, so try it again, try 1 fails and try 2 works. Timeout, a call hangs, so stop waiting, after 30 seconds. Stream, a long answer, so show it as it comes, piece by piece. Batch, many inputs, so send them together, three inputs give three outputs in the same order." loading="lazy"></div>
+      <figcaption>Four tools, one for each problem of a real call.</figcaption>
+    </figure>
+
+  <p>The three methods of a chain differ in what they take and what they give back.</p>
+  <div class="table-wrap">
+      <table>
+        <thead><tr><th>Method</th><th>Takes</th><th>Gives back</th><th>Use it when</th></tr></thead>
+        <tbody>
+          <tr><td><code>invoke()</code></td><td>One input</td><td>The full answer, at the end</td><td>A program needs the whole answer before the next step</td></tr>
+          <tr><td><code>stream()</code></td><td>One input</td><td>The answer in pieces, as they arrive</td><td>A person reads the answer on a screen</td></tr>
+          <tr><td><code>batch()</code></td><td>A list of inputs</td><td>A list of answers, in the same order</td><td>Many inputs go through the same chain</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  <h2>What we build in this chapter</h2>
+  <p>Both programs build one small chain that explains a topic in one sentence. Each program then uses it three ways, with <code>invoke()</code>, <code>stream()</code> and <code>batch()</code>. The model carries the retry and timeout settings. Only the model, the settings and the topics change between the two programs.</p>
+
+  <div class="build-cards">
+    <div class="build-card" style="--ex:#2f62c8">
+      <span class="ex-tag"><b>1</b>Example 1</span>
+      <h3>Retries, streaming and batches with Gemini</h3>
+      <dl>
+        <dt>Aim</dt><dd>Set retries and a timeout on the model, then call one chain in three ways.</dd>
+        <dt>Problem</dt><dd>A call can fail or hang, a long answer keeps the user waiting and a list of topics takes long one by one.</dd>
+        <dt>Input</dt><dd>The DPDP Act, Android runtime permissions and three security topics for the batch.</dd>
+        <dt>Expected output</dt><dd>One sentence for each topic, for example<code class="expect">SIM swap fraud: <b>...</b></code></dd>
+        <dt>Model</dt><dd><span class="model-chip">Gemini 3.1 Flash Lite</span></dd>
+      </dl>
+    </div>
+    <div class="build-card" style="--ex:#0f8a6a">
+      <span class="ex-tag"><b>2</b>Example 2</span>
+      <h3>The same three calls with Llama</h3>
+      <dl>
+        <dt>Aim</dt><dd>The same chain and calls, with a model from another library.</dd>
+        <dt>Problem</dt><dd>The settings have the same names, but this library reads them in its own way.</dd>
+        <dt>Input</dt><dd>UPI fraud, HTTPS in Android apps and three security topics for the batch.</dd>
+        <dt>Expected output</dt><dd>One sentence for each topic, for example<code class="expect">phishing: <b>...</b></code></dd>
+        <dt>Model</dt><dd><span class="model-chip">Llama 3.1 8B, through OpenRouter</span></dd>
+      </dl>
+    </div>
+  </div>
+
+  <!-- ================= EXAMPLE 1 ================= -->
+  <section class="example" style="--ex:#2f62c8">
+
+    <div class="example-banner">
+      <div class="eb-tag">Example 1 · Guided build</div>
+      <h2 data-toc="Example 1, Gemini">Retries, streaming and batches with Gemini</h2>
+      <p>One chain explains a topic in one sentence. The program calls it once, streams it once and runs it on a list of three topics.</p>
+      <div class="eb-row">
+        <span class="eb-chip">Gemini 3.1 Flash Lite</span>
+        <span class="eb-chip">src/25_reliability_google.py</span>
+        <a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/25_reliability_google.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>View on GitHub</a>
+      </div>
+    </div>
+
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-26-ex1-flow.svg" alt="Model, llm = ChatGoogleGenerativeAI(...), Gemini 3.1 Flash Lite, with max_retries=3, timeout=30 means 30 seconds. Chain, prompt | llm | parser, The same small chain for all three calls. Invoke, chain.invoke(...), The topic the DPDP Act, with the full answer at the end. Stream, chain.stream(...), One topic, with the answer in pieces as they arrive. Batch, chain.batch([...]), Three topics at once, SIM swap fraud, app sandboxing, certificate pinning, Three answers, in the same order as the topics." loading="lazy"></div>
+      <figcaption>The program of Example 1, one chain called in three ways.</figcaption>
+    </figure>
+
+    <h3 class="step"><span class="sn">Step 1</span>Create the file</h3>
+    <p>In your project folder, create the file <code>src/25_reliability_google.py</code>. The docstring names the three ideas of the chapter.</p>
+<pre class="code" data-lang="python" data-file="src/25_reliability_google.py"><code>"""
+Title: Reliability Patterns - Retries, Streaming and Batch (Google Generative AI)
+
+A model call can fail because of a network problem or a slow reply. Setting
+max_retries and timeout on the model makes it try again and stop waiting.
+Streaming shows the answer as it is written and batch runs many inputs together.
+
+uv run python src/25_reliability_google.py
+"""</code></pre>
+
+    <h3 class="step"><span class="sn">Step 2</span>Import what you need</h3>
+<pre class="code" data-lang="python"><code>from dotenv import load_dotenv
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser</code></pre>
+    <ul class="explain">
+      <li>Nothing new to import. Retries and timeouts are settings of the model, and <code>stream()</code> and <code>batch()</code> belong to every chain.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 3</span>Create the model with retries and a timeout</h3>
+<pre class="code" data-lang="python"><code>def main():
+    load_dotenv()
+
+    # Initialize the model with built-in retries
+    # max_retries: 3 tries in total (the first call and 2 retries)
+    # timeout: stop waiting for a reply after 30 seconds
+    llm = ChatGoogleGenerativeAI(
+        model="gemini-3.1-flash-lite",
+        temperature=0,
+        max_retries=3,
+        timeout=30,
+    )</code></pre>
+    <ul class="explain">
+      <li><code>max_retries=3</code> lets the library send a failed call again, up to 3 tries in all.</li>
+      <li><code>timeout=30</code> stops the wait for a reply after 30 seconds, so that a stuck call ends.</li>
+      <li>Both settings live in the model, so every chain that uses <code>llm</code> gets them without more code.</li>
+    </ul>
+    <div class="block note">
+      <div class="label">What max_retries=3 and timeout=30 mean for Gemini</div>
+      <ul>
+        <li><strong>3 tries in all.</strong> <code>max_retries=3</code> means the first call and 2 retries, as the comment in the code says.</li>
+        <li><strong>Only problems that pass.</strong> The library tries again for a busy server, a slow reply or too many requests (the error codes 408, 429, 500, 502, 503 and 504). A wrong API key fails at once, because a second try does not fix it.</li>
+        <li><strong>A pause between tries.</strong> The pause grows after each try, so that a busy server gets time to recover.</li>
+        <li><strong>The timeout is in seconds.</strong> <code>timeout=30</code> stops the wait for a reply after 30 seconds.</li>
+        <li><strong>The default is 6 tries.</strong> To turn retries off, set <code>max_retries=1</code>. The value 0 does not turn them off, because the Google library then uses its own default of 5 retries.</li>
+      </ul>
+    </div>
+
+    <h3 class="step"><span class="sn">Step 4</span>Build the chain</h3>
+<pre class="code" data-lang="python"><code>    # Parser to extract the text from the model response
+    parser = StrOutputParser()
+
+    prompt = ChatPromptTemplate.from_template("Explain {topic} in one sentence.")
+
+    chain = prompt | llm | parser</code></pre>
+    <ul class="explain">
+      <li>The chain is the prompt, the model and the parser of chapter 21. The same chain serves all three calls.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 5</span>Call it once with invoke()</h3>
+<pre class="code" data-lang="python"><code>    print("=" * 60)
+    print("RELIABILITY PATTERNS")
+    print("=" * 60)
+
+    # Basic invoke with retries
+    print("\n--- Basic Invoke (with retries) ---")
+    result = chain.invoke({"topic": "the DPDP Act, 2023"})
+    print(f"Result: {result}")</code></pre>
+    <ul class="explain">
+      <li><code>invoke()</code> waits for the whole answer and returns it as one string.</li>
+      <li>If a try fails with one of the listed errors, the library tries again by itself. Your code sees only the final answer, or an error after the last try.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 6</span>Stream the answer</h3>
+<pre class="code" data-lang="python"><code>    # Streaming for responsive UX
+    print("\n--- Streaming Output ---")
+    for chunk in chain.stream({"topic": "Android runtime permissions"}):
+        print(chunk, end="", flush=True)
+    print()  # Newline at end</code></pre>
+    <ul class="explain">
+      <li><code>stream()</code> returns the answer in pieces, called chunks, as soon as the model sends them.</li>
+      <li><code>end=""</code> keeps each chunk on the same line, and <code>flush=True</code> shows it on the screen at once.</li>
+      <li>The last <code>print()</code> ends the line after the final chunk.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 7</span>Run three topics in a batch</h3>
+<pre class="code" data-lang="python"><code>    # Batch processing
+    print("\n--- Batch Processing ---")
+    topics = ["SIM swap fraud", "app sandboxing", "certificate pinning"]
+    results = chain.batch([{"topic": topic} for topic in topics])
+    for topic, result in zip(topics, results):
+        print(f"{topic}: {result}")</code></pre>
+<pre class="code" data-lang="python"><code>if __name__ == "__main__":
+    main()</code></pre>
+<pre class="code" data-lang="bash"><code>uv run python src/25_reliability_google.py</code></pre>
+    <ul class="explain">
+      <li><code>batch()</code> takes a list of inputs and sends the calls at the same time.</li>
+      <li>The results come back as a list in the same order as the inputs, so <code>zip()</code> pairs each topic with its answer.</li>
+    </ul>
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Show the full output<small>14 lines</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="output"><code>============================================================
+RELIABILITY PATTERNS
+============================================================
+
+--- Basic Invoke (with retries) ---
+Result: The Digital Personal Data Protection (DPDP) Act, 2023, is a comprehensive legal framework that governs the processing of digital personal data in India by establishing the rights of individuals to data privacy and the corresponding obligations of entities to handle such data securely and lawfully.
+
+--- Streaming Output ---
+Android runtime permissions require apps to request sensitive user access (such as location, camera, or contacts) at the moment the feature is used, rather than granting all permissions upfront during installation.
+
+--- Batch Processing ---
+SIM swap fraud: SIM swap fraud is a security breach where a criminal convinces a mobile carrier to transfer a victim's phone number to a SIM card in their possession, allowing them to intercept calls, text messages, and two-factor authentication codes to hijack the victim's online accounts.
+app sandboxing: App sandboxing is a security mechanism that restricts an application's access to only the specific resources, files, and system functions it requires, preventing it from interfering with or accessing data from other apps or the operating system.
+certificate pinning: Certificate pinning is a security mechanism that hardcodes a specific server's certificate or public key within an application, ensuring it only trusts that exact credential rather than relying on the broader, potentially vulnerable system of certificate authorities.</code></pre>
+      </div>
+    </details>
+
+    <h3 class="step"><span class="sn">Read</span>Read the output</h3>
+    <p><strong>The invoke answer.</strong> The sentence about the DPDP Act is correct. It is also one sentence of 45 words. The prompt asked for one sentence, not a short one, so the model packed a lot into it.</p>
+    <p><strong>The streamed answer.</strong> The idea is right. Since Android 6.0, an app asks for a dangerous permission, such as the camera, while it runs and not at install. To ask at the moment the feature is used is the advice of the Android guide, not a rule of the system. The system only requires the permission before the app uses the protected data.</p>
+    <p><strong>The batch answers.</strong> All three sentences are correct. On Android, an app pins the hash of a public key in its Network Security Config. A backup pin and an end date usually go with it, so that a new certificate does not lock out every user.</p>
+    <p>The output also hides two things. No call failed, so the run proves nothing about the retries. And in a text log, a streamed answer looks the same as an invoked one, because the log keeps only the joined text. On a screen, the words appear one after another. <em>Your turn</em> makes both visible.</p>
+
+    <h3 class="step"><span class="sn">Learn</span>What this run teaches</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>What happened</th><th>Example</th><th>What it means</th></tr></thead>
+        <tbody>
+          <tr><td>Each call returned an answer</td><td>No error, no retry</td><td>Retry settings matter only on bad days, so test them on purpose</td></tr>
+          <tr><td>The streamed answer looked like the invoked one</td><td>One line of text in the log</td><td>Streaming changes when the words appear, not the words</td></tr>
+          <tr><td>The batch kept the order</td><td>SIM swap fraud, app sandboxing, certificate pinning</td><td><code>zip()</code> pairs each input with its answer safely</td></tr>
+          <tr><td>"One sentence" became 45 words</td><td>The DPDP sentence</td><td>Ask for a short sentence or a word limit when length matters</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="step"><span class="sn">Inside</span>What happens inside one run</h3>
+    <p>The program makes five calls to the model, one for <code>invoke()</code>, one for <code>stream()</code> and three for <code>batch()</code>.</p>
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-26-ex1-seq.svg" alt="A sequence diagram with the lanes main(), chain, Gemini API. Step 1, main() to chain, chain.invoke(topic), one topic. Step 2, chain to Gemini API, call 1, if it fails, up to 3 tries in all. Step 3, Gemini API to chain, the full answer, in one piece. Step 4, chain to main(), result, printed at once. Step 5, main() to chain, chain.stream(topic), one topic. Step 6, chain to Gemini API, call 2, streamed, the answer comes in pieces. Step 7, Gemini API to chain, one piece, a few words. Step 8, chain to main(), chunk, printed at once, no new line. Step 9, main() to chain, chain.batch(topics), three topics. Step 10, chain to Gemini API, calls 3, 4 and 5, sent together. Step 11, Gemini API to chain, three answers, each when it is ready. Step 12, chain to main(), a list of results, in the order of the topics. Steps 7 to 8 repeat, for each piece of the answer." loading="lazy"></div>
+      <figcaption>Inside one run of Example 1, step by step.</figcaption>
+    </figure>
+
+    <details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Full code of Example 1<small>src/25_reliability_google.py</small></span><a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/25_reliability_google.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>GitHub</a></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python" data-file="src/25_reliability_google.py"><code>"""
+Title: Reliability Patterns - Retries, Streaming and Batch (Google Generative AI)
+
+A model call can fail because of a network problem or a slow reply. Setting
+max_retries and timeout on the model makes it try again and stop waiting.
+Streaming shows the answer as it is written and batch runs many inputs together.
+
+uv run python src/25_reliability_google.py
+"""
+
+from dotenv import load_dotenv
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+
+
+def main():
+    load_dotenv()
+
+    # Initialize the model with built-in retries
+    # max_retries: 3 tries in total (the first call and 2 retries)
+    # timeout: stop waiting for a reply after 30 seconds
+    llm = ChatGoogleGenerativeAI(
+        model="gemini-3.1-flash-lite",
+        temperature=0,
+        max_retries=3,
+        timeout=30,
+    )
+
+    # Parser to extract the text from the model response
+    parser = StrOutputParser()
+
+    prompt = ChatPromptTemplate.from_template("Explain {topic} in one sentence.")
+
+    chain = prompt | llm | parser
+
+    print("=" * 60)
+    print("RELIABILITY PATTERNS")
+    print("=" * 60)
+
+    # Basic invoke with retries
+    print("\n--- Basic Invoke (with retries) ---")
+    result = chain.invoke({"topic": "the DPDP Act, 2023"})
+    print(f"Result: {result}")
+
+    # Streaming for responsive UX
+    print("\n--- Streaming Output ---")
+    for chunk in chain.stream({"topic": "Android runtime permissions"}):
+        print(chunk, end="", flush=True)
+    print()  # Newline at end
+
+    # Batch processing
+    print("\n--- Batch Processing ---")
+    topics = ["SIM swap fraud", "app sandboxing", "certificate pinning"]
+    results = chain.batch([{"topic": topic} for topic in topics])
+    for topic, result in zip(topics, results):
+        print(f"{topic}: {result}")
+
+
+if __name__ == "__main__":
+    main()
+</code></pre>
+      </div>
+    </details>
+  </section>
+
+  <!-- ================= EXAMPLE 2 ================= -->
+  <section class="example" style="--ex:#0f8a6a">
+
+    <div class="example-banner">
+      <div class="eb-tag">Example 2 · Guided build</div>
+      <h2 data-toc="Example 2, OpenRouter">The same three calls with Llama</h2>
+      <p>The same chain and the same three calls. The model comes from OpenRouter, and its library reads the retry and timeout settings in its own way.</p>
+      <div class="eb-row">
+        <span class="eb-chip">Llama 3.1 8B, through OpenRouter</span>
+        <span class="eb-chip">src/25_reliability_openrouter.py</span>
+        <a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/25_reliability_openrouter.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>View on GitHub</a>
+      </div>
+    </div>
+
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-26-ex2-flow.svg" alt="Model, llm = ChatOpenRouter(...), Llama 3.1 8B, with max_retries=3, timeout=30000 means 30,000 milliseconds, the same 30 seconds. Chain, prompt | llm | parser, The same small chain for all three calls. Invoke, chain.invoke(...), The topic UPI fraud, with the full answer at the end. Stream, chain.stream(...), One topic, with the answer in pieces as they arrive. Batch, chain.batch([...]), Three topics at once, phishing, two-factor authentication, a VPN, Three answers, in the same order as the topics." loading="lazy"></div>
+      <figcaption>The program of Example 2, one chain called in three ways.</figcaption>
+    </figure>
+
+    <p>A <span class="same">Same</span> mark tells you that a part has the same job as in Example 1. A <span class="new">New</span> mark tells you what is different.</p>
+
+    <h3 class="step"><span class="sn">Steps 1 to 3</span>File, imports and the model</h3>
+<pre class="code" data-lang="python" data-file="src/25_reliability_openrouter.py"><code>from dotenv import load_dotenv
+from langchain_openrouter import ChatOpenRouter
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser</code></pre>
+<pre class="code" data-lang="python"><code>def main():
+    load_dotenv()
+
+    # Initialize the model with built-in retries
+    # max_retries: OpenRouter turns this number into time, about 2.5 minutes for each 1
+    # so 3 means it keeps trying a failed call for up to about 7.5 minutes (3 x 2.5)
+    # timeout: stop waiting for a reply after 30000 milliseconds (30 seconds)
+    llm = ChatOpenRouter(
+        model="meta-llama/llama-3.1-8b-instruct",
+        temperature=0,
+        max_retries=3,
+        timeout=30000,
+    )</code></pre>
+    <ul class="explain">
+      <li><span class="new">New</span><code>ChatOpenRouter</code> with Llama 3.1 8B, <code>meta-llama/llama-3.1-8b-instruct</code>.</li>
+      <li><span class="new">New</span><code>timeout=30000</code>, in milliseconds.</li>
+      <li><span class="new">New</span><code>max_retries=3</code>, read as a time window of about 7.5 minutes.</li>
+      <li><span class="same">Same</span><code>temperature=0</code>, and both settings in the model.</li>
+    </ul>
+    <div class="block note">
+      <div class="label">What max_retries=3 and timeout=30000 mean for OpenRouter</div>
+      <ul>
+        <li><strong>Time, not tries.</strong> The OpenRouter library turns <code>max_retries</code> into a time window of about 2.5 minutes for each 1. <code>max_retries=3</code> therefore keeps trying a failed call for up to about 7.5 minutes, as the comment in the code says.</li>
+        <li><strong>Server errors and lost connections only.</strong> The library tries again for a server error (the codes 500 to 599), a dropped connection and a reply that runs past the timeout. It does not try again for 429, too many requests, so your code gets that error at once.</li>
+        <li><strong>The timeout is in milliseconds.</strong> <code>timeout=30000</code> is 30,000 milliseconds, the same 30 seconds as in Example 1.</li>
+        <li><strong>The longest wait is the window.</strong> Each try stops after 30 seconds, but the retries go on until the window ends. A server that never answers can therefore hold the program for about 7.5 minutes.</li>
+        <li><strong>The default is 2.</strong> That is a window of about 5 minutes. <code>max_retries=0</code> turns retries off.</li>
+      </ul>
+      <p>The source is the description of <code>max_retries</code> in the langchain-openrouter library, which reads <code>Each unit adds ~150 seconds to the backoff window</code>.</p>
+    </div>
+
+    <h3 class="step"><span class="sn">Steps 4 to 7</span>The chain and the three calls</h3>
+<pre class="code" data-lang="python"><code>    # Parser to extract the text from the model response
+    parser = StrOutputParser()
+
+    prompt = ChatPromptTemplate.from_template("Explain {topic} in one sentence.")
+
+    chain = prompt | llm | parser
+
+    print("=" * 60)
+    print("RELIABILITY PATTERNS")
+    print("=" * 60)
+
+    # Basic invoke with retries
+    print("\n--- Basic Invoke (with retries) ---")
+    result = chain.invoke({"topic": "UPI fraud"})
+    print(f"Result: {result}")
+
+    # Streaming for responsive UX
+    print("\n--- Streaming Output ---")
+    for chunk in chain.stream({"topic": "HTTPS in Android apps"}):
+        print(chunk, end="", flush=True)
+    print()  # Newline at end
+
+    # Batch processing
+    print("\n--- Batch Processing ---")
+    topics = ["phishing", "two-factor authentication", "a VPN"]
+    results = chain.batch([{"topic": topic} for topic in topics])
+    for topic, result in zip(topics, results):
+        print(f"{topic}: {result}")</code></pre>
+<pre class="code" data-lang="bash"><code>uv run python src/25_reliability_openrouter.py</code></pre>
+    <ul class="explain">
+      <li><span class="same">Same</span>The chain, <code>invoke()</code>, <code>stream()</code> and <code>batch()</code>.</li>
+      <li><span class="new">New</span>The topics, UPI fraud, HTTPS in Android apps, and phishing, two-factor authentication and a VPN for the batch.</li>
+    </ul>
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Show the full output<small>14 lines</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="output"><code>============================================================
+RELIABILITY PATTERNS
+============================================================
+
+--- Basic Invoke (with retries) ---
+Result: UPI (Unified Payments Interface) fraud occurs when an individual's bank account is compromised, allowing scammers to make unauthorized transactions using the victim's UPI ID and linked bank account, often through phishing, fake apps, or compromised devices.
+
+--- Streaming Output ---
+HTTPS (Hypertext Transfer Protocol Secure) in Android apps ensures secure data transmission between the app and its server by encrypting data with SSL/TLS (Secure Sockets Layer/Transport Layer Security) protocol, protecting user data from interception and eavesdropping.
+
+--- Batch Processing ---
+phishing: Phishing is a type of cyber attack where an attacker sends fake emails, messages, or websites that appear to be from a legitimate source, aiming to trick victims into revealing sensitive information such as passwords, credit card numbers, or personal data.
+two-factor authentication: Two-factor authentication (2FA) is a security process that requires a user to provide two different authentication factors, typically something they know (like a password) and something they have (like a code sent to their phone), to verify their identity before accessing a system or account.
+a VPN: A Virtual Private Network (VPN) is a secure, encrypted connection between a user's device and a server, masking their IP address and online activity to protect their identity and location while browsing the internet.</code></pre>
+      </div>
+    </details>
+
+    <h3 class="step"><span class="sn">Read</span>Read the output</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Topic</th><th>Verdict</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td>UPI fraud</td><td>Partly wrong</td><td>It says the account "is compromised". In most UPI fraud, a scammer tricks the person into approving a payment request or sharing the UPI PIN. The person then sends the money</td></tr>
+          <tr><td>HTTPS in Android apps</td><td>Partly outdated</td><td>It names "SSL/TLS". SSL is outdated and unsafe, so HTTPS uses TLS today. Since Android 9, apps that target it block plain HTTP by default</td></tr>
+          <tr><td>Phishing</td><td>Correct</td><td>A clear definition with the usual aims of the attacker</td></tr>
+          <tr><td>Two-factor authentication</td><td>Correct</td><td>The example of a code sent to the phone is the weakest form, because a SIM swap fraud steals that code</td></tr>
+          <tr><td>A VPN</td><td>Overstated</td><td>A VPN hides your traffic from the local network and your IP address from sites. Logins and cookies still identify you</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Llama 3.1 8B is a small and older model, and the course uses it without tools to keep the focus on the technique. Weak facts in its answers come from the model, not from retries, streaming or batches. A larger model or a source in the prompt gives better facts.</p>
+
+    <h3 class="step"><span class="sn">Learn</span>What this run teaches</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>What happened</th><th>Example</th><th>What it means</th></tr></thead>
+        <tbody>
+          <tr><td>The same code ran with another library</td><td>Same chain and calls</td><td><code>invoke()</code>, <code>stream()</code> and <code>batch()</code> work the same for every model</td></tr>
+          <tr><td>The settings kept their names but not their meaning</td><td><code>max_retries=3</code> and <code>timeout=30000</code></td><td>Read the documentation of each library for its settings</td></tr>
+          <tr><td>No call failed here either</td><td>No retry</td><td>The 7.5-minute window stayed hidden, and only a test shows it</td></tr>
+          <tr><td>Some facts were weak</td><td>UPI fraud and SSL</td><td>Check the facts in an answer, whatever the call method</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="step"><span class="sn">Inside</span>What happens inside one run</h3>
+    <p>The calls are the same as in Example 1. Only the retry rule of the library differs.</p>
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-26-ex2-seq.svg" alt="A sequence diagram with the lanes main(), chain, OpenRouter API. Step 1, main() to chain, chain.invoke(topic), one topic. Step 2, chain to OpenRouter API, call 1, if it fails, retries for up to 7.5 minutes. Step 3, OpenRouter API to chain, the full answer, in one piece. Step 4, chain to main(), result, printed at once. Step 5, main() to chain, chain.stream(topic), one topic. Step 6, chain to OpenRouter API, call 2, streamed, the answer comes in pieces. Step 7, OpenRouter API to chain, one piece, a few words. Step 8, chain to main(), chunk, printed at once, no new line. Step 9, main() to chain, chain.batch(topics), three topics. Step 10, chain to OpenRouter API, calls 3, 4 and 5, sent together. Step 11, OpenRouter API to chain, three answers, each when it is ready. Step 12, chain to main(), a list of results, in the order of the topics. Steps 7 to 8 repeat, for each piece of the answer." loading="lazy"></div>
+      <figcaption>Inside one run of Example 2, step by step.</figcaption>
+    </figure>
+
+    <details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Full code of Example 2<small>src/25_reliability_openrouter.py</small></span><a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/25_reliability_openrouter.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>GitHub</a></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python" data-file="src/25_reliability_openrouter.py"><code>"""
+Title: Reliability Patterns - Retries, Streaming and Batch (OpenRouter)
+
+A model call can fail because of a network problem or a slow reply. Setting
+max_retries and timeout on the model makes it try again and stop waiting.
+Streaming shows the answer as it is written and batch runs many inputs together.
+
+uv run python src/25_reliability_openrouter.py
+"""
+
+from dotenv import load_dotenv
+from langchain_openrouter import ChatOpenRouter
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+
+
+def main():
+    load_dotenv()
+
+    # Initialize the model with built-in retries
+    # max_retries: OpenRouter turns this number into time, about 2.5 minutes for each 1
+    # so 3 means it keeps trying a failed call for up to about 7.5 minutes (3 x 2.5)
+    # timeout: stop waiting for a reply after 30000 milliseconds (30 seconds)
+    llm = ChatOpenRouter(
+        model="meta-llama/llama-3.1-8b-instruct",
+        temperature=0,
+        max_retries=3,
+        timeout=30000,
+    )
+
+    # Parser to extract the text from the model response
+    parser = StrOutputParser()
+
+    prompt = ChatPromptTemplate.from_template("Explain {topic} in one sentence.")
+
+    chain = prompt | llm | parser
+
+    print("=" * 60)
+    print("RELIABILITY PATTERNS")
+    print("=" * 60)
+
+    # Basic invoke with retries
+    print("\n--- Basic Invoke (with retries) ---")
+    result = chain.invoke({"topic": "UPI fraud"})
+    print(f"Result: {result}")
+
+    # Streaming for responsive UX
+    print("\n--- Streaming Output ---")
+    for chunk in chain.stream({"topic": "HTTPS in Android apps"}):
+        print(chunk, end="", flush=True)
+    print()  # Newline at end
+
+    # Batch processing
+    print("\n--- Batch Processing ---")
+    topics = ["phishing", "two-factor authentication", "a VPN"]
+    results = chain.batch([{"topic": topic} for topic in topics])
+    for topic, result in zip(topics, results):
+        print(f"{topic}: {result}")
+
+
+if __name__ == "__main__":
+    main()
+</code></pre>
+      </div>
+    </details>
+  </section>
+
+  <h2>Same name, different meaning</h2>
+  <p>Both examples set <code>max_retries=3</code> and a timeout of 30 seconds. The two libraries read these values in different ways.</p>
+  <div class="table-wrap">
+      <table>
+        <thead><tr><th>Setting</th><th>Gemini library</th><th>OpenRouter library</th></tr></thead>
+        <tbody>
+          <tr><td><code>max_retries=3</code></td><td>3 tries in all</td><td>Retries for up to about 7.5 minutes</td></tr>
+          <tr><td>Default</td><td>6 tries</td><td>2, a window of about 5 minutes</td></tr>
+          <tr><td>Turn retries off</td><td><code>max_retries=1</code></td><td><code>max_retries=0</code></td></tr>
+          <tr><td>429, too many requests</td><td>Tried again</td><td>Not tried again</td></tr>
+          <tr><td>Timeout unit</td><td>Seconds, <code>timeout=30</code></td><td>Milliseconds, <code>timeout=30000</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  <p>LangChain gives the settings the same names in every library, so that code looks alike. Each library then decides what the values do. Before you trust a setting, read its description in the library that you use. <em>Your turn</em> shows <code>with_retry()</code>, a retry of LangChain itself that counts tries the same way for every model.</p>
+
+  <h2>What the two runs teach together</h2>
+  <p>Both runs printed clean answers, and neither showed a retry or a timeout. That is normal, because these settings work only on bad days. You find out whether they work by making a call fail on purpose, as <em>Your turn</em> does with a fake model.</p>
+  <p>Both runs also showed that the call method does not change the words. <code>invoke()</code>, <code>stream()</code> and <code>batch()</code> send the same prompt to the same model. They change when the answer arrives and how many calls run at once.</p>
+  <p>The two libraries showed that a setting name is not a promise. The same <code>max_retries=3</code> meant 3 tries in one library and 7.5 minutes in the other.</p>
+
+  <h2>Two examples, side by side</h2>
+  <div class="table-wrap">
+    <table class="compare" style="--e1:#2f62c8;--e2:#0f8a6a">
+      <thead><tr><th></th><th class="e1">Example 1</th><th class="e2">Example 2</th></tr></thead>
+      <tbody>
+        <tr><td>Model</td><td>Gemini 3.1 Flash Lite</td><td>Llama 3.1 8B, through OpenRouter</td></tr>
+        <tr><td><code>max_retries=3</code></td><td>3 tries in all</td><td>Up to about 7.5 minutes of retries</td></tr>
+        <tr><td>Timeout</td><td><code>timeout=30</code>, in seconds</td><td><code>timeout=30000</code>, in milliseconds</td></tr>
+        <tr><td>Facts in the answers</td><td>All correct, one long sentence</td><td>Two weak and one overstated</td></tr>
+        <tr><td>Calls to the model</td><td colspan="2">Five, one for invoke, one for stream and three for the batch</td></tr>
+        <tr><td>Same</td><td colspan="2">The chain, the prompt and the three call methods</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>When it works and when it does not</h2>
+  <ul>
+    <li><strong>Retries help</strong> with short problems, such as a busy server or a dropped connection. They do not help with a wrong API key or a bad input, because every try fails the same way.</li>
+    <li><strong>Always set a timeout.</strong> Choose it from the answer that you expect. A long answer needs more time, and a timeout that is too short stops good calls.</li>
+    <li><strong>Stream for people, invoke for programs.</strong> A person reads the first words at once. A program that reads JSON or checks the answer needs the full text, so <code>invoke()</code> is simpler there.</li>
+    <li><strong>A batch saves time, not money.</strong> Suppose a call takes 2 seconds and costs ₹0.05. One by one, 1 lakh inputs take about 55 hours. With <code>max_concurrency=10</code>, they take about 5.5 hours. Both ways cost ₹5,000, because the number of calls stays the same.</li>
+    <li><strong>Limit the batch.</strong> A provider allows only so many calls a minute. <code>max_concurrency</code> keeps a large batch under that limit, so that the calls do not fail with 429.</li>
+  </ul>
+  <p><a href="index.html#ch-27-itemgetter">Chapter 27</a> will pick only the fields that each step of a chain needs.</p>
+
+  <div class="block security">
+    <div class="label">Security lens</div>
+    <p>Retries, timeouts, streams and batches decide how an app behaves under stress, and an attacker looks for exactly that.</p>
+    <ul>
+      <li><strong>A timeout protects the app.</strong> Each stuck call holds a worker of your server. Many stuck calls at once leave no worker for real users, so a missing timeout makes an outage easy to cause.</li>
+      <li><strong>Retries and batches multiply calls.</strong> A loop with retries and a large batch can use up a quota and the budget in minutes. Set <code>max_concurrency</code>, and set a spending limit on the API key where the provider offers one.</li>
+      <li><strong>A stream reaches the user before any check.</strong> The words appear before the full answer exists. A check of the whole text, such as for personal data or unsafe advice, then comes too late. Use <code>invoke()</code> and check first where a check must pass.</li>
+      <li><strong>One bad input must not stop a batch.</strong> <code>return_exceptions=True</code> keeps the good results and puts the error in place of the failed one. Show the user a plain message, and keep the details of the error in your logs.</li>
+    </ul>
+  </div>
+
+  <h2>Check yourself</h2>
+  <div class="quiz">
+    <details>
+      <summary><span class="qq">With <code>max_retries=3</code>, how many tries does the Gemini library make at most?</span></summary>
+      <div class="ans"><p>Three in all, the first call and 2 retries. The library counts the first call as one of the tries.</p></div>
+    </details>
+    <details>
+      <summary><span class="qq">An OpenRouter call fails with 429, too many requests. Does <code>max_retries=3</code> try again?</span></summary>
+      <div class="ans"><p>No. The OpenRouter library tries again only for server errors, dropped connections and timeouts. Your code gets the 429 error at once.</p></div>
+    </details>
+    <details>
+      <summary><span class="qq">Why does the streamed answer look the same as the invoked one in the output?</span></summary>
+      <div class="ans"><p><code>print(chunk, end="")</code> joins the chunks on one line, and a log keeps only the joined text. On a screen, the words appear one after another.</p></div>
+    </details>
+    <details>
+      <summary><span class="qq">Does <code>batch()</code> make three calls cheaper?</span></summary>
+      <div class="ans"><p>No. A batch still makes one call for each input. It runs the calls at the same time, so it saves time, not money.</p></div>
+    </details>
+  </div>
+
+  <section class="yourturn">
+    <span class="yt-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Your turn</span>
+    <h2 data-toc="Your turn">See the tools at work</h2>
+    <p>The two runs hid the chunks of the stream and never failed. Make both visible with fake models, which need no API key and cost nothing. First, print each chunk of a streamed answer with a <code>|</code> after it. Then run a batch of three inputs, where one input has a typo in its key, and keep the two good answers.</p>
+    <p>An optional step adds a retry of LangChain itself. Make a step that fails twice and then works, and let <code>with_retry()</code> try it up to 3 times.</p>
+
+    <div class="hint">
+      <b>Hint. Fake models and two batch settings</b>
+      <ul class="explain" style="--ex:var(--accent)">
+        <li><code>GenericFakeChatModel</code> streams a fixed answer in pieces, and <code>FakeListChatModel</code> replies from a fixed list. Both come from <code>langchain_core.language_models.fake_chat_models</code>.</li>
+        <li>Replace <code>end=""</code> with <code>end="|"</code> to see where each chunk ends.</li>
+        <li><code>config={"max_concurrency": 2}</code> runs at most two calls at once, and <code>return_exceptions=True</code> returns an error in place of a failed result.</li>
+        <li><code>with_retry(stop_after_attempt=3)</code> works on any runnable and counts the first try.</li>
+      </ul>
+    </div>
+
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Show one solution<small>visible chunks</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python"><code>from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+from langchain_core.messages import AIMessage
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+
+# A fake model that streams a fixed answer, so that the test needs no API key
+fake = GenericFakeChatModel(messages=iter([AIMessage(
+    content="Android asks the user for a permission when the app needs it.")]))
+
+prompt = ChatPromptTemplate.from_template("Explain {topic} in one sentence.")
+chain = prompt | fake | StrOutputParser()
+
+for chunk in chain.stream({"topic": "Android runtime permissions"}):
+    print(chunk, end="|", flush=True)
+print()</code></pre>
+<pre class="code" data-lang="output"><code>Android| |asks| |the| |user| |for| |a| |permission| |when| |the| |app| |needs| |it.|</code></pre>
+        <p>Each <code>|</code> marks the end of one chunk. This fake model sends one word or one space at a time. A real model sends a few words in each chunk, but the idea is the same.</p>
+      </div>
+    </details>
+
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Show one solution<small>a batch with one bad input</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python"><code>from langchain_core.language_models.fake_chat_models import FakeListChatModel
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+
+fake = FakeListChatModel(responses=["(an answer)"])
+prompt = ChatPromptTemplate.from_template("Explain {topic} in one sentence.")
+chain = prompt | fake | StrOutputParser()
+
+inputs = [
+    {"topic": "phishing"},
+    {"topik": "a VPN"},  # a typo in the key, so that this input fails
+    {"topic": "two-factor authentication"},
+]
+results = chain.batch(inputs, config={"max_concurrency": 2}, return_exceptions=True)
+for item, result in zip(inputs, results):
+    if isinstance(result, Exception):
+        print(f"{item}: FAILED, {type(result).__name__}")
+    else:
+        print(f"{item}: {result}")</code></pre>
+<pre class="code" data-lang="output"><code>{'topic': 'phishing'}: (an answer)
+{'topik': 'a VPN'}: FAILED, KeyError
+{'topic': 'two-factor authentication'}: (an answer)</code></pre>
+        <p>The input with <code>topik</code> fails in the prompt, which needs the key <code>topic</code>. The other two inputs still get their answers, in their places. Without <code>return_exceptions=True</code>, the whole batch stops with a <code>KeyError</code> and returns nothing.</p>
+      </div>
+    </details>
+
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Optional, a retry that counts tries<small>with_retry() on a step that fails twice</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python"><code>from langchain_core.runnables import RunnableLambda
+
+attempts = {"count": 0}
+
+def flaky_call(topic: str) -&gt; str:
+    """Fails twice, then works, like a model server with a short outage."""
+    attempts["count"] += 1
+    print(f"Try {attempts['count']}")
+    if attempts["count"] &lt; 3:
+        raise ConnectionError("server busy")
+    return f"An answer about {topic}"
+
+safe_call = RunnableLambda(flaky_call).with_retry(stop_after_attempt=3)
+print(safe_call.invoke("SIM swap fraud"))</code></pre>
+<pre class="code" data-lang="output"><code>Try 1
+Try 2
+Try 3
+An answer about SIM swap fraud</code></pre>
+        <p>The step failed twice, and the third try worked. The run takes a few seconds, because <code>with_retry()</code> pauses between tries. On a real chain, write <code>chain.with_retry(stop_after_attempt=3)</code>. The count then means the same for every model.</p>
+      </div>
+    </details>
+  </section>
+
+  <h2>Key terms at a glance</h2>
+  <div class="table-wrap">
+      <table class="kw">
+        <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td>Retry</td><td>Sending a failed call again, because many failures last only a moment.</td></tr>
+          <tr><td>Timeout</td><td>The longest time to wait for a reply, so that a stuck call ends.</td></tr>
+          <tr><td>Backoff</td><td>A pause between tries that grows after each try, so that a busy server gets time to recover.</td></tr>
+          <tr><td><code>max_retries</code></td><td>The retry setting of a chat model. Each library decides whether it counts tries or time.</td></tr>
+          <tr><td>Streaming</td><td>Getting the answer in pieces as the model sends them, so that a person starts to read at once.</td></tr>
+          <tr><td>Chunk</td><td>One piece of a streamed answer.</td></tr>
+          <tr><td>Batch</td><td>Running a list of inputs through a chain at the same time, with the results in the same order.</td></tr>
+          <tr><td><code>max_concurrency</code></td><td>The most calls that a batch runs at once, to stay under the limit of the provider.</td></tr>
+          <tr><td><code>return_exceptions</code></td><td>A batch setting that returns an error in place of a failed result, so that the other results stay.</td></tr>
+          <tr><td>Rate limit</td><td>The most calls that a provider allows in a time, with the error 429 above it.</td></tr>
+          <tr><td><code>with_retry()</code></td><td>A retry of LangChain itself, for any runnable, that counts tries the same way for every model.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+</article>
+</main>
+
+<script src="../../assets/js/site.js?v=20261223"></script>
+</body>
+</html>

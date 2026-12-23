@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 578" font-family="Inter, system-ui, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">How the program of Example 1 flows</title>
+  <desc id="d">Before, RunnableLambda(preprocess), Hides 10-digit numbers and email addresses. Prompt, prompt, Asks for a one-sentence summary and says not to guess the hidden details. Model, llm, Gemini 3.1 Flash Lite writes the summary. Between, RunnableLambda(show_token_usage), Prints the tokens and passes the reply on unchanged. Parser, parser, Turns the reply into plain text. After, RunnableLambda(format_output), Adds a heading above the summary.</desc>
+  <defs><marker id="m0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#1c2230"/></marker><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#4a5263"/></marker><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#7b8292"/></marker><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#2f62c8"/></marker><marker id="m4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#0f8a6a"/></marker><marker id="m5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#7a4fc2"/></marker><marker id="m6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#b7791f"/></marker><marker id="m7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#c2552d"/></marker><marker id="m8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#5d6b7e"/></marker></defs>
+<rect x="20" y="34" width="92" height="26" rx="13" fill="#e3f4ee" stroke="#0f8a6a" stroke-width="1.2"/>
+<text x="66" y="51.32" font-size="12" fill="#0b6650" text-anchor="middle" font-weight="700">Before</text>
+<rect x="126" y="24" width="680" height="65" rx="12" fill="#fff" stroke="#0f8a6a" stroke-width="1.6"/>
+<rect x="126" y="24" width="6" height="65" rx="3" fill="#0f8a6a"/>
+<text x="146" y="52" font-size="13.6" fill="#0b6650" text-anchor="start" font-family="JetBrains Mono, monospace" font-weight="700">RunnableLambda(preprocess)</text>
+<text x="146" y="74" font-size="12.2" fill="#4a5263" text-anchor="start">Hides 10-digit numbers and email addresses</text>
+<path d="M466 91 L 466 109" fill="none" stroke="#1c2230" stroke-width="1.6" marker-end="url(#m0)"/>
+<rect x="20" y="123" width="92" height="26" rx="13" fill="#f3f0fa" stroke="#7a4fc2" stroke-width="1.2"/>
+<text x="66" y="140.32" font-size="12" fill="#58378f" text-anchor="middle" font-weight="700">Prompt</text>
+<rect x="126" y="113" width="680" height="65" rx="12" fill="#fff" stroke="#7a4fc2" stroke-width="1.6"/>
+<rect x="126" y="113" width="6" height="65" rx="3" fill="#7a4fc2"/>
+<text x="146" y="141" font-size="13.6" fill="#58378f" text-anchor="start" font-family="JetBrains Mono, monospace" font-weight="700">prompt</text>
+<text x="146" y="163" font-size="12.2" fill="#4a5263" text-anchor="start">Asks for a one-sentence summary and says not to guess the hidden details</text>
+<path d="M466 180 L 466 198" fill="none" stroke="#1c2230" stroke-width="1.6" marker-end="url(#m0)"/>
+<rect x="20" y="212" width="92" height="26" rx="13" fill="#eef3fb" stroke="#2f62c8" stroke-width="1.2"/>
+<text x="66" y="229.32" font-size="12" fill="#1f4a9e" text-anchor="middle" font-weight="700">Model</text>
+<rect x="126" y="202" width="680" height="65" rx="12" fill="#fff" stroke="#2f62c8" stroke-width="1.6"/>
+<rect x="126" y="202" width="6" height="65" rx="3" fill="#2f62c8"/>
+<text x="146" y="230" font-size="13.6" fill="#1f4a9e" text-anchor="start" font-family="JetBrains Mono, monospace" font-weight="700">llm</text>
+<text x="146" y="252" font-size="12.2" fill="#4a5263" text-anchor="start">Gemini 3.1 Flash Lite writes the summary</text>
+<path d="M466 269 L 466 287" fill="none" stroke="#1c2230" stroke-width="1.6" marker-end="url(#m0)"/>
+<rect x="20" y="301" width="92" height="26" rx="13" fill="#e3f4ee" stroke="#0f8a6a" stroke-width="1.2"/>
+<text x="66" y="318.32" font-size="12" fill="#0b6650" text-anchor="middle" font-weight="700">Between</text>
+<rect x="126" y="291" width="680" height="65" rx="12" fill="#fff" stroke="#0f8a6a" stroke-width="1.6"/>
+<rect x="126" y="291" width="6" height="65" rx="3" fill="#0f8a6a"/>
+<text x="146" y="319" font-size="13.6" fill="#0b6650" text-anchor="start" font-family="JetBrains Mono, monospace" font-weight="700">RunnableLambda(show_token_usage)</text>
+<text x="146" y="341" font-size="12.2" fill="#4a5263" text-anchor="start">Prints the tokens and passes the reply on unchanged</text>
+<path d="M466 358 L 466 376" fill="none" stroke="#1c2230" stroke-width="1.6" marker-end="url(#m0)"/>
+<rect x="20" y="390" width="92" height="26" rx="13" fill="#fdf4e3" stroke="#b7791f" stroke-width="1.2"/>
+<text x="66" y="407.32" font-size="12" fill="#8a5a12" text-anchor="middle" font-weight="700">Parser</text>
+<rect x="126" y="380" width="680" height="65" rx="12" fill="#fff" stroke="#b7791f" stroke-width="1.6"/>
+<rect x="126" y="380" width="6" height="65" rx="3" fill="#b7791f"/>
+<text x="146" y="408" font-size="13.6" fill="#8a5a12" text-anchor="start" font-family="JetBrains Mono, monospace" font-weight="700">parser</text>
+<text x="146" y="430" font-size="12.2" fill="#4a5263" text-anchor="start">Turns the reply into plain text</text>
+<path d="M466 447 L 466 465" fill="none" stroke="#1c2230" stroke-width="1.6" marker-end="url(#m0)"/>
+<rect x="20" y="479" width="92" height="26" rx="13" fill="#e3f4ee" stroke="#0f8a6a" stroke-width="1.2"/>
+<text x="66" y="496.32" font-size="12" fill="#0b6650" text-anchor="middle" font-weight="700">After</text>
+<rect x="126" y="469" width="680" height="65" rx="12" fill="#fff" stroke="#0f8a6a" stroke-width="1.6"/>
+<rect x="126" y="469" width="6" height="65" rx="3" fill="#0f8a6a"/>
+<text x="146" y="497" font-size="13.6" fill="#0b6650" text-anchor="start" font-family="JetBrains Mono, monospace" font-weight="700">RunnableLambda(format_output)</text>
+<text x="146" y="519" font-size="12.2" fill="#4a5263" text-anchor="start">Adds a heading above the summary</text>
+<text x="466" y="556" font-size="12.2" fill="#4a5263" text-anchor="middle" font-style="italic">Three of your own functions and one call to the model.</text>
+</svg>

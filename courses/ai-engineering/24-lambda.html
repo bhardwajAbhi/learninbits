@@ -1,0 +1,1038 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your own functions in a chain · AI Engineering · LearnInBits</title>
+  <meta name="description" content="Put your own Python functions between the steps of a chain. Two guided builds hide personal data, read token counts and add fixed advice.">
+  <!-- og:start -->
+  <meta property="og:site_name" content="LearnInBits">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Your own functions in a chain · AI Engineering">
+  <meta property="og:description" content="Put your own Python functions between the steps of a chain. Two guided builds hide personal data, read token counts and add fixed advice.">
+  <meta property="og:url" content="https://learninbits.in/courses/ai-engineering/24-lambda.html">
+  <meta property="og:image" content="https://learninbits.in/assets/img/og/courses-ai-engineering-24-lambda.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Your own functions in a chain · AI Engineering">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Your own functions in a chain · AI Engineering">
+  <meta name="twitter:description" content="Put your own Python functions between the steps of a chain. Two guided builds hide personal data, read token counts and add fixed advice.">
+  <meta name="twitter:image" content="https://learninbits.in/assets/img/og/courses-ai-engineering-24-lambda.png">
+  <link rel="canonical" href="https://learninbits.in/courses/ai-engineering/24-lambda.html">
+  <!-- og:end -->
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,500;0,8..60,600;1,8..60,500&display=swap">
+  <link rel="stylesheet" href="../../assets/css/style.css?v=20261223">
+  <script>try{var t=localStorage.getItem("lib-theme");t=t?JSON.parse(t):(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="chapter" data-course="ai-engineering" data-id="24-lambda">
+
+<main id="main">
+<article>
+
+  <div class="block oneline">
+    <div class="label">In one line</div>
+    <p>Your own functions can sit between the steps of a chain, so that plain code does the jobs that code does better than a model.</p>
+  </div>
+
+  <section class="learn">
+    <h2>What you will learn</h2>
+    <ul>
+      <li>Why some jobs belong to plain code rather than to a model</li>
+      <li>How your own code can work before, between and after the model calls</li>
+      <li>How to look inside a running chain to see what each step receives and returns</li>
+      <li>Why simple rules in code need care, and where they fall short</li>
+    </ul>
+    <p class="needs">Read <a href="21-chain-composition.html">chapter 21</a> first. That chapter showed what each step of a chain receives and returns.</p>
+  </section>
+
+  <h2>The idea</h2>
+  <p>In chapters 21 to 23, every step of a chain was a prompt, a model or a parser. Many jobs in a real program need none of these. Counting links, hiding a phone number or adding a helpline number are exact jobs with one right answer. Plain code does them instantly, for free and the same way every time. A model does them slowly, at a cost and not always the same way.</p>
+  <p><strong>RunnableLambda</strong> lets your own code take part in a chain. It wraps an ordinary Python function and turns it into a step, with the same <code>invoke()</code> as every other runnable. The function takes one input and returns one output. When it needs to hand on several values, it returns a dict.</p>
+  <p>A function step can sit anywhere in a chain. Before the model, it can clean the input. Between the model and the parser, it can read the reply object. After the parser, it can shape the answer for the user. Chapter 22 promised this chapter when it used a small <code>lambda</code>, and the name RunnableLambda comes from there.</p>
+
+  <div class="block analogy">
+    <div class="label">Real-life analogy</div>
+    <p>At a courier hub in India, a machine reads the address on each parcel and decides the route. The staff around it follow fixed rules. They weigh the parcel, seal it and stick on a label with the tracking number. The machine does the reading, and the people do the exact work. A chain with your own functions shares the work in the same way.</p>
+  </div>
+
+  <h2>The idea in one picture</h2>
+  <p>Your code can join the chain at three places. The model stays in the middle and does the judgment.</p>
+  <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-24-idea.svg" alt="A chain of six steps. Your code runs before the prompt, then the prompt and the model, then your code again between the model and the parser, then the parser, then your code after it. RunnableLambda turns a plain function into a step. Before the model, your code cleans the input, hides personal data and counts things. Between, it reads the reply object, such as the token count. After, it formats the answer and adds fixed advice. Code does the exact jobs, and the model does the judgment." loading="lazy"></div>
+      <figcaption>Your code before, between and after the model.</figcaption>
+    </figure>
+
+  <div class="table-wrap">
+      <table>
+        <thead><tr><th>Job</th><th>Better done by</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td>Count words or links</td><td>Code</td><td>The answer is exact, and code never miscounts</td></tr>
+          <tr><td>Hide a phone number or an email</td><td>Code</td><td>The data must not leave your program at all</td></tr>
+          <tr><td>Add a helpline number</td><td>Code</td><td>A fixed fact must not depend on the memory of a model</td></tr>
+          <tr><td>Decide whether a message is phishing</td><td>Model</td><td>It needs judgment about meaning and tone</td></tr>
+          <tr><td>Summarize a complaint</td><td>Model</td><td>It needs an understanding of the text</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  <h2>What we build in this chapter</h2>
+  <p>Both programs put their own functions around one call to the model. The first uses a function before, between and after the model. The second uses one before and one after, and it also turns on the debug log of LangChain. Only the jobs of the functions, the model and the message change between the two programs.</p>
+
+  <div class="build-cards">
+    <div class="build-card" style="--ex:#2f62c8">
+      <span class="ex-tag"><b>1</b>Example 1</span>
+      <h3>A support message with Gemini</h3>
+      <dl>
+        <dt>Aim</dt><dd>Gemini summarizes a customer message after your code hides the phone number and the email in it.</dd>
+        <dt>Problem</dt><dd>A support message carries personal details that the model does not need for a summary.</dd>
+        <dt>Input</dt><dd>One support message about a failed UPI payment.</dd>
+        <dt>Expected output</dt><dd>Three progress lines and a summary under a heading, for example<code class="expect">[before] Hidden <b>2</b> personal details.</code></dd>
+        <dt>Model</dt><dd><span class="model-chip">Gemini 3.1 Flash Lite</span></dd>
+      </dl>
+    </div>
+    <div class="build-card" style="--ex:#0f8a6a">
+      <span class="ex-tag"><b>2</b>Example 2</span>
+      <h3>A phishing verdict with Ling</h3>
+      <dl>
+        <dt>Aim</dt><dd>Ling judges an SMS, and your code turns the verdict into clear advice with real helplines.</dd>
+        <dt>Problem</dt><dd>The verdict needs a model, but the advice and the helpline numbers must always be right.</dd>
+        <dt>Input</dt><dd>One SMS about a KYC update.</dd>
+        <dt>Expected output</dt><dd>A verdict, a reason and advice, together with a full debug log of every step.</dd>
+        <dt>Model</dt><dd><span class="model-chip">Ling 3.0 Flash, through OpenRouter</span></dd>
+      </dl>
+    </div>
+  </div>
+  <p>UPI is the Unified Payments Interface, the system behind most mobile payments in India. Ling 3.0 Flash is a model from inclusionAI. It holds 124 billion parameters but uses only about 5.1 billion of them for each token, which keeps it fast and cheap.</p>
+
+  <!-- ================= EXAMPLE 1 ================= -->
+  <section class="example" style="--ex:#2f62c8">
+
+    <div class="example-banner">
+      <div class="eb-tag">Example 1 · Guided build</div>
+      <h2 data-toc="Example 1, support message">A support message with personal data hidden</h2>
+      <p>Gemini summarizes a support message. Your code hides personal data before the model, reads the token count after it and adds a heading at the end.</p>
+      <div class="eb-row">
+        <span class="eb-chip">Gemini 3.1 Flash Lite</span>
+        <span class="eb-chip">src/23_lambda_google.py</span>
+        <a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/23_lambda_google.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>View on GitHub</a>
+      </div>
+    </div>
+
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-24-ex1-flow.svg" alt="Before, RunnableLambda(preprocess), Hides 10-digit numbers and email addresses. Prompt, prompt, Asks for a one-sentence summary and says not to guess the hidden details. Model, llm, Gemini 3.1 Flash Lite writes the summary. Between, RunnableLambda(show_token_usage), Prints the tokens and passes the reply on unchanged. Parser, parser, Turns the reply into plain text. After, RunnableLambda(format_output), Adds a heading above the summary." loading="lazy"></div>
+      <figcaption>The program of Example 1, with three of your own functions.</figcaption>
+    </figure>
+
+    <h3 class="step"><span class="sn">Step 1</span>Create the file</h3>
+    <p>In your project folder, create the file <code>src/23_lambda_google.py</code>. The docstring states the idea. Your own code can run before the model, between steps or after the model.</p>
+<pre class="code" data-lang="python" data-file="src/23_lambda_google.py"><code>"""
+Title: RunnableLambda for Custom Processing (Google Generative AI)
+
+RunnableLambda turns an ordinary Python function into a step of the chain,
+so your own code can run at any point: before the model, between steps or
+after the model.
+
+uv run python src/23_lambda_google.py
+"""</code></pre>
+
+    <h3 class="step"><span class="sn">Step 2</span>Import what you need</h3>
+<pre class="code" data-lang="python"><code>from dotenv import load_dotenv
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnableLambda</code></pre>
+    <ul class="explain">
+      <li><code>RunnableLambda</code> from <code>langchain_core.runnables</code> is new in this chapter.</li>
+      <li>The other imports are the model, the prompt and the parser of chapter 2.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 3</span>Create the model and the parser</h3>
+<pre class="code" data-lang="python"><code>def main():
+    load_dotenv()
+
+    # Initialize the model
+    llm = ChatGoogleGenerativeAI(
+        model="gemini-3.1-flash-lite",
+        temperature=0,
+    )</code></pre>
+<pre class="code" data-lang="python"><code>    # Parser to extract the text from the model response
+    parser = StrOutputParser()</code></pre>
+
+    <h3 class="step"><span class="sn">Step 4</span>Hide personal data before the model</h3>
+<pre class="code" data-lang="python"><code>    # Custom preprocessing function
+    def preprocess(text: str) -&gt; dict:
+        """Hide mobile numbers and emails before the text reaches the model."""
+        # Example:
+        #   input:  "Call me on 9876543210 or mail abhishek@example.com"
+        #   prints: [before] Hidden 2 personal details. Text now: Call me on [MOBILE] or mail [EMAIL]
+        #   output: {"text": "Call me on [MOBILE] or mail [EMAIL]", "masked_count": 2}
+        words = text.strip().split()  # split the message into words
+        safe_words = []
+        hidden_count = 0
+
+        for word in words:
+            if "@" in word:  # an email address has an @ in it
+                safe_words.append("[EMAIL]")
+                hidden_count += 1
+            elif word.isdigit() and len(word) == 10:  # a mobile number is 10 digits
+                safe_words.append("[MOBILE]")
+                hidden_count += 1
+            else:
+                safe_words.append(word)
+
+        safe_text = " ".join(safe_words)
+        print(f"[before] Hidden {hidden_count} personal details. Text now: {safe_text}")
+        return {"text": safe_text, "masked_count": hidden_count}</code></pre>
+    <ul class="explain">
+      <li>The comment block shows an input, the printed line and the output, so that you can see what the function does before you run it.</li>
+      <li><code>text.strip().split()</code> removes spaces at both ends and cuts the text into words.</li>
+      <li>A word with <code>@</code> counts as an email, and a word of exactly 10 digits counts as a mobile number. Each one becomes a placeholder, such as <code>[MOBILE]</code>.</li>
+      <li>The function returns a dict with two keys, <code>text</code> and <code>masked_count</code>, because the prompt needs both values.</li>
+      <li>The real number and email never reach the model, so they never leave your program.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 5</span>Read the reply between the model and the parser</h3>
+<pre class="code" data-lang="python"><code>    # Custom middle function (between the model and the parser)
+    def show_token_usage(message):
+        """Print the tokens used by the call and pass the reply on."""
+        # The model's reply is an object, not plain text. It holds the answer
+        # (message.content) and the token counts (message.usage_metadata).
+        # Example:
+        #   input:  the reply object
+        #   prints: [middle] Tokens used: 52 in, 18 out
+        #   output: the same reply object
+        usage = message.usage_metadata or {}
+        print(f"[middle] Tokens used: {usage.get('input_tokens')} in, {usage.get('output_tokens')} out")
+        return message</code></pre>
+    <ul class="explain">
+      <li>This function sits right after the model, so it receives the <code>AIMessage</code>, not text.</li>
+      <li><code>message.usage_metadata</code> holds the token counts of the call. <code>or {}</code> gives an empty dict if a model does not report them, so that the code does not crash.</li>
+      <li>The function must return the message unchanged, because the parser after it needs that message. A function in the middle of a chain is a link, so it always hands something on.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 6</span>Shape the answer after the parser</h3>
+<pre class="code" data-lang="python"><code>    # Custom postprocessing function
+    def format_output(result: str) -&gt; str:
+        """Add a heading above the answer."""
+        # Example:
+        #   input:  "The customer reports a failed UPI payment."
+        #   prints: [after] Adding a heading to an answer of 7 words
+        #   output: Support Message Summary (personal data hidden):
+        #           ----------------------------------------
+        #           The customer reports a failed UPI payment.
+        print(f"[after] Adding a heading to an answer of {len(result.split())} words")
+        line = "-" * 40  # a line made of 40 dashes
+        return f"Support Message Summary (personal data hidden):\n{line}\n{result}"</code></pre>
+    <ul class="explain">
+      <li>This function receives plain text from the parser.</li>
+      <li>It adds a fixed heading and a line of 40 dashes, so that the result is ready to show.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 7</span>Write the prompt</h3>
+<pre class="code" data-lang="python"><code>    # Build chain with custom functions
+    # masked_count tells the model that the placeholders hide real details,
+    # so it should not guess them.
+    prompt = ChatPromptTemplate.from_template(
+        "Summarize this support message in one sentence.\n"
+        "{masked_count} personal details were replaced with placeholders "
+        "like [MOBILE] or [EMAIL]. Do not guess the hidden details.\n\n"
+        "Message: {text}"
+    )</code></pre>
+    <ul class="explain">
+      <li><code>{masked_count}</code> and <code>{text}</code> come from the dict of <code>preprocess</code>.</li>
+      <li>"Do not guess the hidden details" tells the model that the placeholders hide real data. Without it, a model can invent a number to fill the gap.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 8</span>Join everything into one chain</h3>
+<pre class="code" data-lang="python"><code>    # The chain runs in this order (* marks our own functions):
+    #   1. preprocess*       - hide mobile numbers and emails
+    #   2. prompt            - build the prompt
+    #   3. llm               - the model replies
+    #   4. show_token_usage* - print the tokens used
+    #   5. parser            - reply object to plain text
+    #   6. format_output*    - add a heading
+    chain = (
+        RunnableLambda(preprocess)
+        | prompt
+        | llm
+        | RunnableLambda(show_token_usage)
+        | parser
+        | RunnableLambda(format_output)
+    )</code></pre>
+    <ul class="explain">
+      <li>The comment lists the six steps in order, with a star on your own functions.</li>
+      <li>Each function is wrapped in <code>RunnableLambda</code>, so that it joins the chain like any other step.</li>
+      <li>Next to a runnable, a plain function also works without the wrapper, because the runnable wraps it for you. Two plain functions in a row do not, because Python cannot join them with <code>|</code>. Writing <code>RunnableLambda</code> every time keeps the code clear.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 9</span>Run it</h3>
+<pre class="code" data-lang="python"><code>    result = chain.invoke(
+        "  Hi, I am Abhishek. Please call me on 9876543210 or mail abhishek@example.com "
+        "about my failed UPI payment of ₹4,999.  "
+    )
+    print(result)</code></pre>
+<pre class="code" data-lang="python"><code>if __name__ == "__main__":
+    main()</code></pre>
+<pre class="code" data-lang="bash"><code>uv run python src/23_lambda_google.py</code></pre>
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Show the full output<small>9 lines</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="output"><code>============================================================
+CUSTOM PROCESSING WITH LAMBDAS
+============================================================
+[before] Hidden 2 personal details. Text now: Hi, I am Abhishek. Please call me on [MOBILE] or mail [EMAIL] about my failed UPI payment of ₹4,999.
+[middle] Tokens used: 67 in, 30 out
+[after] Adding a heading to an answer of 19 words
+Support Message Summary (personal data hidden):
+----------------------------------------
+Abhishek is requesting a callback at [MOBILE] or an email at [EMAIL] regarding a failed UPI payment of ₹4,999.</code></pre>
+      </div>
+    </details>
+
+    <h3 class="step"><span class="sn">Read</span>Read the three progress lines</h3>
+    <p>The output shows each of your functions at work, in the order of the chain.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Line</th><th>From</th><th>What it shows</th></tr></thead>
+        <tbody>
+          <tr><td><code>[before] Hidden 2 personal details</code></td><td><code>preprocess</code></td><td>The number and the email became placeholders before the call</td></tr>
+          <tr><td><code>[middle] Tokens used: 67 in, 30 out</code></td><td><code>show_token_usage</code></td><td>The size of the call, read from the reply object</td></tr>
+          <tr><td><code>[after] Adding a heading to an answer of 19 words</code></td><td><code>format_output</code></td><td>The summary arrived as text, ready to format</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The summary kept the placeholders, "a callback at [MOBILE] or an email at [EMAIL]". The model followed the prompt and did not guess the hidden details.</p>
+    <p><strong>What the rule missed.</strong> The name "Abhishek" still reached the model, and the summary starts with it. The rule also has blind spots for other ways of writing a number.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Text in a message</th><th>Hidden by the rule</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td><code>9876543210</code></td><td>Yes</td><td>Ten digits, alone as one word</td></tr>
+          <tr><td><code>abhishek@example.com</code></td><td>Yes</td><td>The word contains @</td></tr>
+          <tr><td><code>Abhishek</code></td><td>No</td><td>A name has no fixed shape that a simple rule can see</td></tr>
+          <tr><td><code>9876543210.</code></td><td>No</td><td>The full stop makes the word fail the digit test</td></tr>
+          <tr><td><code>+91 98765 43210</code></td><td>No</td><td>The spaces split the number into three short words</td></tr>
+          <tr><td><code>98765-43210</code></td><td>No</td><td>The dash makes the word fail the digit test</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>A rule in code is exact, but only for the cases that you thought of. Test it on real examples before you trust it, as <em>Your turn</em> does.</p>
+
+    <h3 class="step"><span class="sn">Learn</span>What this run teaches</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>What happened</th><th>Example</th><th>What it means</th></tr></thead>
+        <tbody>
+          <tr><td>Your code ran before, between and after the model</td><td>The three progress lines</td><td>A function can join a chain at any point</td></tr>
+          <tr><td>Personal data stayed in your program</td><td>[MOBILE] and [EMAIL]</td><td>Masking before the call keeps data away from the provider</td></tr>
+          <tr><td>The middle function read the reply object</td><td>67 in, 30 out</td><td>A function sees whatever the step before it returns</td></tr>
+          <tr><td>The rule missed the name</td><td>"Abhishek"</td><td>Simple rules cover only the cases that you foresaw</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="step"><span class="sn">Inside</span>What happens inside one run</h3>
+    <p>Only one step calls the model. Your three functions run on your own computer, before and after that call.</p>
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-24-ex1-seq.svg" alt="A sequence diagram with the lanes main(), chain, Gemini API. Step 1, main() to chain, chain.invoke(message), the support message. Step 2, chain to chain, preprocess, hides 2 personal details. Step 3, chain to Gemini API, prompt and llm, call 1, the masked message. Step 4, Gemini API to chain, AIMessage, the summary and the token counts. Step 5, chain to chain, show_token_usage, prints 67 in, 30 out. Step 6, chain to chain, parser and format_output, adds the heading. Step 7, chain to main(), result, the summary under its heading." loading="lazy"></div>
+      <figcaption>Inside one run of Example 1, step by step.</figcaption>
+    </figure>
+
+    <details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Full code of Example 1<small>src/23_lambda_google.py</small></span><a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/23_lambda_google.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>GitHub</a></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python" data-file="src/23_lambda_google.py"><code>"""
+Title: RunnableLambda for Custom Processing (Google Generative AI)
+
+RunnableLambda turns an ordinary Python function into a step of the chain,
+so your own code can run at any point: before the model, between steps or
+after the model.
+
+uv run python src/23_lambda_google.py
+"""
+
+from dotenv import load_dotenv
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnableLambda
+
+
+def main():
+    load_dotenv()
+
+    # Initialize the model
+    llm = ChatGoogleGenerativeAI(
+        model="gemini-3.1-flash-lite",
+        temperature=0,
+    )
+
+    # Parser to extract the text from the model response
+    parser = StrOutputParser()
+
+    # Custom preprocessing function
+    def preprocess(text: str) -&gt; dict:
+        """Hide mobile numbers and emails before the text reaches the model."""
+        # Example:
+        #   input:  "Call me on 9876543210 or mail abhishek@example.com"
+        #   prints: [before] Hidden 2 personal details. Text now: Call me on [MOBILE] or mail [EMAIL]
+        #   output: {"text": "Call me on [MOBILE] or mail [EMAIL]", "masked_count": 2}
+        words = text.strip().split()  # split the message into words
+        safe_words = []
+        hidden_count = 0
+
+        for word in words:
+            if "@" in word:  # an email address has an @ in it
+                safe_words.append("[EMAIL]")
+                hidden_count += 1
+            elif word.isdigit() and len(word) == 10:  # a mobile number is 10 digits
+                safe_words.append("[MOBILE]")
+                hidden_count += 1
+            else:
+                safe_words.append(word)
+
+        safe_text = " ".join(safe_words)
+        print(f"[before] Hidden {hidden_count} personal details. Text now: {safe_text}")
+        return {"text": safe_text, "masked_count": hidden_count}
+
+    # Custom middle function (between the model and the parser)
+    def show_token_usage(message):
+        """Print the tokens used by the call and pass the reply on."""
+        # The model's reply is an object, not plain text. It holds the answer
+        # (message.content) and the token counts (message.usage_metadata).
+        # Example:
+        #   input:  the reply object
+        #   prints: [middle] Tokens used: 52 in, 18 out
+        #   output: the same reply object
+        usage = message.usage_metadata or {}
+        print(f"[middle] Tokens used: {usage.get('input_tokens')} in, {usage.get('output_tokens')} out")
+        return message
+
+    # Custom postprocessing function
+    def format_output(result: str) -&gt; str:
+        """Add a heading above the answer."""
+        # Example:
+        #   input:  "The customer reports a failed UPI payment."
+        #   prints: [after] Adding a heading to an answer of 7 words
+        #   output: Support Message Summary (personal data hidden):
+        #           ----------------------------------------
+        #           The customer reports a failed UPI payment.
+        print(f"[after] Adding a heading to an answer of {len(result.split())} words")
+        line = "-" * 40  # a line made of 40 dashes
+        return f"Support Message Summary (personal data hidden):\n{line}\n{result}"
+
+    # Build chain with custom functions
+    # masked_count tells the model that the placeholders hide real details,
+    # so it should not guess them.
+    prompt = ChatPromptTemplate.from_template(
+        "Summarize this support message in one sentence.\n"
+        "{masked_count} personal details were replaced with placeholders "
+        "like [MOBILE] or [EMAIL]. Do not guess the hidden details.\n\n"
+        "Message: {text}"
+    )
+
+    # The chain runs in this order (* marks our own functions):
+    #   1. preprocess*       - hide mobile numbers and emails
+    #   2. prompt            - build the prompt
+    #   3. llm               - the model replies
+    #   4. show_token_usage* - print the tokens used
+    #   5. parser            - reply object to plain text
+    #   6. format_output*    - add a heading
+    chain = (
+        RunnableLambda(preprocess)
+        | prompt
+        | llm
+        | RunnableLambda(show_token_usage)
+        | parser
+        | RunnableLambda(format_output)
+    )
+
+    print("=" * 60)
+    print("CUSTOM PROCESSING WITH LAMBDAS")
+    print("=" * 60)
+
+    result = chain.invoke(
+        "  Hi, I am Abhishek. Please call me on 9876543210 or mail abhishek@example.com "
+        "about my failed UPI payment of ₹4,999.  "
+    )
+    print(result)
+
+
+if __name__ == "__main__":
+    main()
+</code></pre>
+      </div>
+    </details>
+  </section>
+
+  <!-- ================= EXAMPLE 2 ================= -->
+  <section class="example" style="--ex:#0f8a6a">
+
+    <div class="example-banner">
+      <div class="eb-tag">Example 2 · Guided build</div>
+      <h2 data-toc="Example 2, phishing verdict">A phishing verdict with fixed advice</h2>
+      <p>Ling judges a KYC message. Your code counts its words and links before the model and turns the verdict into advice after it.</p>
+      <div class="eb-row">
+        <span class="eb-chip">Ling 3.0 Flash, through OpenRouter</span>
+        <span class="eb-chip">src/23_lambda_openrouter.py</span>
+        <a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/23_lambda_openrouter.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>View on GitHub</a>
+      </div>
+    </div>
+
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-24-ex2-flow.svg" alt="Before, RunnableLambda(preprocess), Counts the words and the links. Prompt, prompt, Asks for PHISHING or SAFE, a colon and one reason. Model, llm, Ling 3.0 Flash gives the verdict. Parser, parser, Turns the reply into plain text. After, RunnableLambda(format_output), Splits the verdict, adds fixed advice or UNCLEAR." loading="lazy"></div>
+      <figcaption>The program of Example 2, with two of your own functions.</figcaption>
+    </figure>
+
+    <p>A <span class="same">Same</span> mark tells you that a part has the same job as in Example 1. A <span class="new">New</span> mark tells you what is different.</p>
+
+    <h3 class="step"><span class="sn">Steps 1 to 3</span>File, imports, debug log and model</h3>
+<pre class="code" data-lang="python" data-file="src/23_lambda_openrouter.py"><code>from dotenv import load_dotenv
+from langchain_openrouter import ChatOpenRouter
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnableLambda
+from langchain_core.globals import set_debug</code></pre>
+<pre class="code" data-lang="python"><code>def main():
+    load_dotenv()
+    set_debug(True)</code></pre>
+<pre class="code" data-lang="python"><code>    # Initialize the model
+    llm = ChatOpenRouter(
+        model="inclusionai/ling-3.0-flash",
+        temperature=0,
+    )</code></pre>
+    <ul class="explain">
+      <li><span class="new">New</span><code>set_debug(True)</code> turns on the debug log of LangChain. Every step then prints what it receives and what it returns.</li>
+      <li><span class="new">New</span><code>ChatOpenRouter</code> with Ling 3.0 Flash, <code>inclusionai/ling-3.0-flash</code>.</li>
+      <li><span class="same">Same</span><code>RunnableLambda</code>, the prompt template and the parser.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 4</span>Count words and links before the model</h3>
+<pre class="code" data-lang="python"><code>    # Custom preprocessing function
+    def preprocess(text: str) -&gt; dict:
+        """Count the words and links in the message."""
+        # Example:
+        #   input:  "URGENT: Open http://bit.ly/kyc-upd8 now"
+        #   output: {"text": "URGENT: Open http://bit.ly/kyc-upd8 now", "word_count": 4, "link_count": 1}
+        cleaned = text.strip()  # remove spaces at the start and end
+        words = cleaned.split()  # split the message into words
+        word_count = len(words)
+
+        link_count = 0
+        for word in words:
+            if word.lower().startswith(("http://", "https://")):  # a link starts with http:// or https://
+                link_count += 1
+
+        return {"text": cleaned, "word_count": word_count, "link_count": link_count}</code></pre>
+    <ul class="explain">
+      <li><span class="new">New</span>The function counts the words and the links. A word that starts with <code>http://</code> or <code>https://</code> counts as a link.</li>
+      <li><span class="same">Same</span>It returns a dict, so that the prompt gets several values.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 5</span>Turn the verdict into advice after the model</h3>
+<pre class="code" data-lang="python"><code>    # Custom postprocessing function
+    def format_output(result: str) -&gt; str:
+        """Turn the model's answer into a verdict, a reason and advice."""
+        # Example:
+        #   input:  "PHISHING: It creates panic and asks you to open a short link."
+        #   output: Verdict: PHISHING
+        #           Reason: It creates panic and asks you to open a short link.
+        #           Advice: Do not click any link. Delete the message and report it
+        #                   at cybercrime.gov.in or call 1930.
+        verdict, _, reason = result.partition(":")  # split at the first colon
+        verdict = verdict.strip().upper()
+
+        if verdict == "PHISHING":
+            advice = "Do not click any link. Delete the message and report it at cybercrime.gov.in or call 1930."
+        elif verdict == "SAFE":
+            advice = "No action needed."
+        else:
+            verdict = "UNCLEAR"
+            reason = result
+            advice = "Check the sender before you act on this message."
+
+        return f"Verdict: {verdict}\nReason: {reason.strip()}\nAdvice: {advice}"</code></pre>
+    <ul class="explain">
+      <li><span class="new">New</span><code>result.partition(":")</code> splits the answer at the first colon into the verdict and the reason.</li>
+      <li><span class="new">New</span>The advice comes from code, not from the model. For PHISHING, it names the National Cyber Crime Reporting Portal and the helpline 1930, both real.</li>
+      <li><span class="new">New</span>Any answer that is not PHISHING or SAFE becomes UNCLEAR. The user then gets careful advice instead of a broken result.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Steps 6 and 7</span>The prompt and the chain</h3>
+<pre class="code" data-lang="python"><code>    # Build chain with custom functions
+    prompt = ChatPromptTemplate.from_template(
+        "Analyze this message (words: {word_count}, links: {link_count}) "
+        "and decide whether it is phishing. Start your answer with PHISHING or SAFE, "
+        "then a colon, then one short reason.\n\n"
+        "Message: {text}"
+    )</code></pre>
+<pre class="code" data-lang="python"><code>    # The chain runs in this order (* marks our own functions):
+    #   1. preprocess*    - count the words and links
+    #   2. prompt         - build the prompt
+    #   3. llm and parser - the model replies, as plain text
+    #   4. format_output* - turn the answer into a verdict, a reason and advice
+    chain = RunnableLambda(preprocess) | prompt | llm | parser | RunnableLambda(format_output)</code></pre>
+    <ul class="explain">
+      <li><span class="new">New</span>The prompt passes on both counts and asks for a strict form, the label, a colon and one reason. <code>format_output</code> depends on exactly this form.</li>
+      <li><span class="new">New</span>The chain has no function in the middle, so it fits on one line.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 8</span>Run it</h3>
+<pre class="code" data-lang="python"><code>    result = chain.invoke(
+        "  URGENT: Your KYC is pending. Open http://bit.ly/kyc-upd8 now "
+        "or your account will be BLOCKED today.  "
+    )
+    print(result)</code></pre>
+<pre class="code" data-lang="bash"><code>uv run python src/23_lambda_openrouter.py</code></pre>
+    <p>The file keeps two outputs, one run with the debug log off and one with it on.</p>
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Show the output with the debug log off<small>6 lines</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="output"><code>============================================================
+CUSTOM PROCESSING WITH LAMBDAS
+============================================================
+Verdict: PHISHING
+Reason: Uses a suspicious shortened URL and threats of account blocking to create urgency.
+Advice: Do not click any link. Delete the message and report it at cybercrime.gov.in or call 1930.</code></pre>
+      </div>
+    </details>
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Show the output with the debug log on<small>130 lines</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="output"><code>============================================================
+CUSTOM PROCESSING WITH LAMBDAS
+============================================================
+[chain/start] [chain:RunnableSequence] Entering Chain run with input:
+{
+  "input": "  URGENT: Your KYC is pending. Open http://bit.ly/kyc-upd8 now or your account will be BLOCKED today.  "
+}
+[chain/start] [chain:RunnableSequence &gt; chain:preprocess] Entering Chain run with input:
+{
+  "input": "  URGENT: Your KYC is pending. Open http://bit.ly/kyc-upd8 now or your account will be BLOCKED today.  "
+}
+[chain/end] [chain:RunnableSequence &gt; chain:preprocess] [0ms] Exiting Chain run with output:
+{
+  "text": "URGENT: Your KYC is pending. Open http://bit.ly/kyc-upd8 now or your account will be BLOCKED today.",
+  "word_count": 15,
+  "link_count": 1
+}
+[chain/start] [chain:RunnableSequence &gt; prompt:ChatPromptTemplate] Entering Prompt run with input:
+{
+  "text": "URGENT: Your KYC is pending. Open http://bit.ly/kyc-upd8 now or your account will be BLOCKED today.",
+  "word_count": 15,
+  "link_count": 1
+}
+[chain/end] [chain:RunnableSequence &gt; prompt:ChatPromptTemplate] [1ms] Exiting Prompt run with output:
+[outputs]
+[llm/start] [chain:RunnableSequence &gt; llm:ChatOpenRouter] Entering LLM run with input:
+{
+  "prompts": [
+    "Human: Analyze this message (words: 15, links: 1) and decide whether it is phishing. Start your answer with PHISHING or SAFE, then a colon, then one short reason.\n\nMessage: URGENT: Your KYC is pending. Open http://bit.ly/kyc-upd8 now or your account will be BLOCKED today."
+  ]
+}
+[llm/end] [chain:RunnableSequence &gt; llm:ChatOpenRouter] [3.56s] Exiting LLM run with output:
+{
+  "generations": [
+    [
+      {
+        "text": "PHISHING: It uses urgency and a suspicious shortened link to trick the user into clicking.",
+        "generation_info": {
+          "finish_reason": "stop",
+          "logprobs": null
+        },
+        "type": "ChatGeneration",
+        "message": {
+          "lc": 1,
+          "type": "constructor",
+          "id": [
+            "langchain",
+            "schema",
+            "messages",
+            "AIMessage"
+          ],
+          "kwargs": {
+            "content": "PHISHING: It uses urgency and a suspicious shortened link to trick the user into clicking.",
+            "additional_kwargs": {
+              "reasoning_content": "1.  **Analyze the Request:**\n    *   Input message: \"URGENT: Your KYC is pending. Open http://bit.ly/kyc-upd8 now or your account will be BLOCKED today.\"\n    *   Word count: 15 (matches prompt).\n    *   Link count: 1 (matches prompt).\n    *   Task: Decide if it's phishing or safe.\n    *   Format requirement: Start with \"PHISHING\" or \"SAFE\", followed by a colon, then one short reason.\n\n2.  **Analyze the Message:**\n    *   \"URGENT\": Creates a sense of urgency, a classic phishing tactic.\n    *   \"Your KYC is pending\": References a common financial/account verification process to seem legitimate.\n    *   \"Open http://bit.ly/kyc-upd8 now\": Contains a shortened URL (bit.ly), which is often used to hide malicious links. The domain name \"kyc-upd8\" mimics a legitimate KYC update process.\n    *   \"or your account will be BLOCKED today\": Another urgency/scarcity tactic to pressure the user into clicking without thinking.\n\n3.  **Determine Classification:**\n    *   The message exhibits multiple hallmarks of phishing: urgency, fear of account suspension, request to click a suspicious/shortened link, and vague but official-sounding terminology (KYC).\n    *   Classification: PHISHING.\n\n4.  **Formulate the Reason:**\n    *   Needs to be one short reason.\n    *   Draft 1: It uses urgency and a suspicious shortened link to trick the user into clicking.\n    *   Draft 2: It creates false urgency and uses a suspicious shortened link to steal credentials.\n    *   Draft 3 (shorter): It uses urgency and a suspicious shortened link to trick the user.\n\n5.  **Format the Output:**\n    *   PHISHING: It uses urgency and a suspicious shortened link to trick the user.\n\n6.  **Review against constraints:**\n    *   Starts with PHISHING or SAFE? Yes (PHISHING).\n    *   Followed by a colon? Yes.\n    *   One short reason? Yes.\n    *   Word count of message was 15, links 1 (just confirming the input matches, not a constraint on my output).\n\n7.  **Final Polish:**\n    PHISHING: It uses urgency and a suspicious shortened link to trick the user into clicking.",
+              "reasoning_details": [
+                {
+                  "type": "reasoning.text",
+                  "format": "unknown",
+                  "index": 0,
+                  "text": "1.  **Analyze the Request:**\n    *   Input message: \"URGENT: Your KYC is pending. Open http://bit.ly/kyc-upd8 now or your account will be BLOCKED today.\"\n    *   Word count: 15 (matches prompt).\n    *   Link count: 1 (matches prompt).\n    *   Task: Decide if it's phishing or safe.\n    *   Format requirement: Start with \"PHISHING\" or \"SAFE\", followed by a colon, then one short reason.\n\n2.  **Analyze the Message:**\n    *   \"URGENT\": Creates a sense of urgency, a classic phishing tactic.\n    *   \"Your KYC is pending\": References a common financial/account verification process to seem legitimate.\n    *   \"Open http://bit.ly/kyc-upd8 now\": Contains a shortened URL (bit.ly), which is often used to hide malicious links. The domain name \"kyc-upd8\" mimics a legitimate KYC update process.\n    *   \"or your account will be BLOCKED today\": Another urgency/scarcity tactic to pressure the user into clicking without thinking.\n\n3.  **Determine Classification:**\n    *   The message exhibits multiple hallmarks of phishing: urgency, fear of account suspension, request to click a suspicious/shortened link, and vague but official-sounding terminology (KYC).\n    *   Classification: PHISHING.\n\n4.  **Formulate the Reason:**\n    *   Needs to be one short reason.\n    *   Draft 1: It uses urgency and a suspicious shortened link to trick the user into clicking.\n    *   Draft 2: It creates false urgency and uses a suspicious shortened link to steal credentials.\n    *   Draft 3 (shorter): It uses urgency and a suspicious shortened link to trick the user.\n\n5.  **Format the Output:**\n    *   PHISHING: It uses urgency and a suspicious shortened link to trick the user.\n\n6.  **Review against constraints:**\n    *   Starts with PHISHING or SAFE? Yes (PHISHING).\n    *   Followed by a colon? Yes.\n    *   One short reason? Yes.\n    *   Word count of message was 15, links 1 (just confirming the input matches, not a constraint on my output).\n\n7.  **Final Polish:**\n    PHISHING: It uses urgency and a suspicious shortened link to trick the user into clicking."
+                }
+              ]
+            },
+            "response_metadata": {
+              "model_name": "inclusionai/ling-3.0-flash",
+              "id": "gen-1795776462-pU3s6h54PwtTuBnaHE7c",
+              "created": 1795776462,
+              "object": "chat.completion",
+              "finish_reason": "stop",
+              "logprobs": null,
+              "model_provider": "openrouter",
+              "cost": 3.64728e-05,
+              "cost_details": {
+                "upstream_inference_completions_cost": 3.5532e-05,
+                "upstream_inference_prompt_cost": 9.408e-07,
+                "upstream_inference_cost": 3.64728e-05
+              }
+            },
+            "type": "ai",
+            "id": "lc_run--01a21c9e-3b88-76d0-a8bb-b7d276c58191-0",
+            "usage_metadata": {
+              "input_tokens": 96,
+              "output_tokens": 564,
+              "total_tokens": 660,
+              "input_token_details": {
+                "cache_read": 64,
+                "cache_creation": 0
+              },
+              "output_token_details": {
+                "reasoning": 544
+              }
+            },
+            "tool_calls": [],
+            "invalid_tool_calls": []
+          }
+        }
+      }
+    ]
+  ],
+  "llm_output": {
+    "model_name": "inclusionai/ling-3.0-flash",
+    "id": "gen-1795776462-pU3s6h54PwtTuBnaHE7c",
+    "created": 1795776462,
+    "object": "chat.completion"
+  },
+  "run": null,
+  "type": "LLMResult"
+}
+[chain/start] [chain:RunnableSequence &gt; parser:StrOutputParser] Entering Parser run with input:
+[inputs]
+[chain/end] [chain:RunnableSequence &gt; parser:StrOutputParser] [0ms] Exiting Parser run with output:
+{
+  "output": "PHISHING: It uses urgency and a suspicious shortened link to trick the user into clicking."
+}
+[chain/start] [chain:RunnableSequence &gt; chain:format_output] Entering Chain run with input:
+{
+  "input": "PHISHING: It uses urgency and a suspicious shortened link to trick the user into clicking."
+}
+[chain/end] [chain:RunnableSequence &gt; chain:format_output] [0ms] Exiting Chain run with output:
+{
+  "output": "Verdict: PHISHING\nReason: It uses urgency and a suspicious shortened link to trick the user into clicking.\nAdvice: Do not click any link. Delete the message and report it at cybercrime.gov.in or call 1930."
+}
+[chain/end] [chain:RunnableSequence] [3.57s] Exiting Chain run with output:
+{
+  "output": "Verdict: PHISHING\nReason: It uses urgency and a suspicious shortened link to trick the user into clicking.\nAdvice: Do not click any link. Delete the message and report it at cybercrime.gov.in or call 1930."
+}
+Verdict: PHISHING
+Reason: It uses urgency and a suspicious shortened link to trick the user into clicking.
+Advice: Do not click any link. Delete the message and report it at cybercrime.gov.in or call 1930.</code></pre>
+      </div>
+    </details>
+
+    <h3 class="step"><span class="sn">Read</span>Read the verdict and the debug log</h3>
+    <p><strong>The result.</strong> The verdict is PHISHING, with a short and correct reason, a shortened link and a threat to block the account. The advice and the helpline came from your code, so they are right every time.</p>
+    <p><strong>The debug log.</strong> The log shows every step by name, with its input and output. Here are the key lines, shortened.</p>
+<pre class="code" data-lang="output"><code>[chain/start] [chain:RunnableSequence &gt; chain:preprocess] Entering Chain run with input:
+{
+  "input": "  URGENT: Your KYC is pending. Open http://bit.ly/kyc-upd8 now or your account will be BLOCKED today.  "
+}
+[chain/end] [chain:RunnableSequence &gt; chain:preprocess] [0ms] Exiting Chain run with output:
+{
+  "text": "URGENT: Your KYC is pending. Open http://bit.ly/kyc-upd8 now or your account will be BLOCKED today.",
+  "word_count": 15,
+  "link_count": 1
+}
+...
+[llm/end] [chain:RunnableSequence &gt; llm:ChatOpenRouter] [3.56s] Exiting LLM run with output:
+...
+            "response_metadata": {
+              "model_name": "inclusionai/ling-3.0-flash",
+...
+            "usage_metadata": {
+              "input_tokens": 96,
+              "output_tokens": 564,
+...
+              "output_token_details": {
+                "reasoning": 544
+              }
+...
+[chain/end] [chain:RunnableSequence &gt; chain:format_output] [0ms] Exiting Chain run with output:
+{
+  "output": "Verdict: PHISHING\nReason: It uses urgency and a suspicious shortened link to trick the user into clicking.\nAdvice: Do not click any link. Delete the message and report it at cybercrime.gov.in or call 1930."
+}</code></pre>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>What the log shows</th><th>Why it matters</th></tr></thead>
+        <tbody>
+          <tr><td><code>chain:preprocess</code> and <code>chain:format_output</code></td><td>Your functions appear under their own names, so you can find them in a long log</td></tr>
+          <tr><td>The dict with 15 words and 1 link</td><td>You can check the exact input that the prompt received</td></tr>
+          <tr><td><code>[0ms]</code> for your functions and <code>[3.56s]</code> for the model</td><td>Code costs almost no time, and the model call costs nearly all of it</td></tr>
+          <tr><td><code>"model_name": "inclusionai/ling-3.0-flash"</code></td><td>The log names the model that really answered</td></tr>
+          <tr><td>564 output tokens, 544 of them for reasoning</td><td>The model wrote a long hidden reasoning before its short answer, and you pay for those tokens too</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The last two rows show why a debug log is worth reading. A short answer of 20 tokens hid a reasoning of 544 tokens. Without the log, that cost stays invisible. The <a href="../langchain/06-lcel.html">LCEL chapter of the LangChain course</a> explains how to read such a log in more detail.</p>
+
+    <h3 class="step"><span class="sn">Learn</span>What this run teaches</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>What happened</th><th>Example</th><th>What it means</th></tr></thead>
+        <tbody>
+          <tr><td>Code gave the fixed advice</td><td>cybercrime.gov.in and 1930</td><td>Facts that must be right belong in code</td></tr>
+          <tr><td>A strict answer form made the split easy</td><td>PHISHING, a colon, a reason</td><td>Ask the model for a form that your code can read</td></tr>
+          <tr><td>Unknown answers had a safe default</td><td>UNCLEAR</td><td>Plan for the answer that you did not expect</td></tr>
+          <tr><td>The log showed hidden reasoning tokens</td><td>544 of 564</td><td>Read the log to see the real cost of a call</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="step"><span class="sn">Inside</span>What happens inside one run</h3>
+    <p>The calls are the same as in Example 1, one call to the model, with your functions around it.</p>
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-24-ex2-seq.svg" alt="A sequence diagram with the lanes main(), chain, OpenRouter API. Step 1, main() to chain, chain.invoke(message), the SMS. Step 2, chain to chain, preprocess, 15 words and 1 link. Step 3, chain to OpenRouter API, prompt and llm, call 1, the SMS and the counts. Step 4, OpenRouter API to chain, AIMessage, PHISHING and one reason. Step 5, chain to chain, parser and format_output, verdict, reason and advice. Step 6, chain to main(), result, three lines for the user." loading="lazy"></div>
+      <figcaption>Inside one run of Example 2, step by step.</figcaption>
+    </figure>
+
+    <details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Full code of Example 2<small>src/23_lambda_openrouter.py</small></span><a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/23_lambda_openrouter.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>GitHub</a></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python" data-file="src/23_lambda_openrouter.py"><code>"""
+Title: RunnableLambda for Custom Processing (OpenRouter)
+
+RunnableLambda turns an ordinary Python function into a step of the chain,
+so your own code can run at any point. Here it is used before the model to
+prepare the input and after the model to turn its answer into a clear
+verdict with advice.
+
+uv run python src/23_lambda_openrouter.py
+"""
+
+from dotenv import load_dotenv
+from langchain_openrouter import ChatOpenRouter
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnableLambda
+from langchain_core.globals import set_debug
+
+
+def main():
+    load_dotenv()
+    set_debug(True)
+
+    # Initialize the model
+    llm = ChatOpenRouter(
+        model="inclusionai/ling-3.0-flash",
+        temperature=0,
+    )
+
+    # Parser to extract the text from the model response
+    parser = StrOutputParser()
+
+    # Custom preprocessing function
+    def preprocess(text: str) -&gt; dict:
+        """Count the words and links in the message."""
+        # Example:
+        #   input:  "URGENT: Open http://bit.ly/kyc-upd8 now"
+        #   output: {"text": "URGENT: Open http://bit.ly/kyc-upd8 now", "word_count": 4, "link_count": 1}
+        cleaned = text.strip()  # remove spaces at the start and end
+        words = cleaned.split()  # split the message into words
+        word_count = len(words)
+
+        link_count = 0
+        for word in words:
+            if word.lower().startswith(("http://", "https://")):  # a link starts with http:// or https://
+                link_count += 1
+
+        return {"text": cleaned, "word_count": word_count, "link_count": link_count}
+
+    # Custom postprocessing function
+    def format_output(result: str) -&gt; str:
+        """Turn the model's answer into a verdict, a reason and advice."""
+        # Example:
+        #   input:  "PHISHING: It creates panic and asks you to open a short link."
+        #   output: Verdict: PHISHING
+        #           Reason: It creates panic and asks you to open a short link.
+        #           Advice: Do not click any link. Delete the message and report it
+        #                   at cybercrime.gov.in or call 1930.
+        verdict, _, reason = result.partition(":")  # split at the first colon
+        verdict = verdict.strip().upper()
+
+        if verdict == "PHISHING":
+            advice = "Do not click any link. Delete the message and report it at cybercrime.gov.in or call 1930."
+        elif verdict == "SAFE":
+            advice = "No action needed."
+        else:
+            verdict = "UNCLEAR"
+            reason = result
+            advice = "Check the sender before you act on this message."
+
+        return f"Verdict: {verdict}\nReason: {reason.strip()}\nAdvice: {advice}"
+
+    # Build chain with custom functions
+    prompt = ChatPromptTemplate.from_template(
+        "Analyze this message (words: {word_count}, links: {link_count}) "
+        "and decide whether it is phishing. Start your answer with PHISHING or SAFE, "
+        "then a colon, then one short reason.\n\n"
+        "Message: {text}"
+    )
+
+    # The chain runs in this order (* marks our own functions):
+    #   1. preprocess*    - count the words and links
+    #   2. prompt         - build the prompt
+    #   3. llm and parser - the model replies, as plain text
+    #   4. format_output* - turn the answer into a verdict, a reason and advice
+    chain = RunnableLambda(preprocess) | prompt | llm | parser | RunnableLambda(format_output)
+
+    print("=" * 60)
+    print("CUSTOM PROCESSING WITH LAMBDAS")
+    print("=" * 60)
+
+    result = chain.invoke(
+        "  URGENT: Your KYC is pending. Open http://bit.ly/kyc-upd8 now "
+        "or your account will be BLOCKED today.  "
+    )
+    print(result)
+
+
+if __name__ == "__main__":
+    main()
+</code></pre>
+      </div>
+    </details>
+  </section>
+
+  <h2>What the two runs teach together</h2>
+  <p>In both runs, the model did only the part that needs judgment. It wrote one summary and gave one verdict. Your code did everything that has one right answer, such as hiding data, counting, reading token counts and adding fixed advice. That split makes the program cheaper, faster and easier to trust.</p>
+  <p>Both runs also showed the limits of code. A rule catches only what you planned for, as the missed name in Example 1 showed. A split at the colon works only when the model keeps to the form, which is why Example 2 has a safe default. Test your functions on real inputs, and give them a sensible answer for the cases they cannot handle.</p>
+  <p>Your functions also make a chain easier to debug. With <code>set_debug(True)</code>, each one appears in the log under its own name, with its exact input and output.</p>
+
+  <h2>Two examples, side by side</h2>
+  <div class="table-wrap">
+    <table class="compare" style="--e1:#2f62c8;--e2:#0f8a6a">
+      <thead><tr><th></th><th class="e1">Example 1</th><th class="e2">Example 2</th></tr></thead>
+      <tbody>
+        <tr><td>Message</td><td>A support message about a failed UPI payment</td><td>An SMS about a KYC update</td></tr>
+        <tr><td>Model</td><td>Gemini 3.1 Flash Lite</td><td>Ling 3.0 Flash, through OpenRouter</td></tr>
+        <tr><td>Your code before</td><td>Hides the number and the email</td><td>Counts the words and the links</td></tr>
+        <tr><td>Your code between</td><td>Prints the token count</td><td>None</td></tr>
+        <tr><td>Your code after</td><td>Adds a heading</td><td>Splits the verdict and adds fixed advice</td></tr>
+        <tr><td>Debug log</td><td>Off</td><td>On, in the second output</td></tr>
+        <tr><td>Calls to the model</td><td colspan="2">One</td></tr>
+        <tr><td>Same</td><td colspan="2"><code>RunnableLambda</code>, a dict from the first function and one prompt, model and parser</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>When it works and when it does not</h2>
+  <ul>
+    <li><strong>It works</strong> for exact jobs, such as cleaning, counting, checking, formatting and fixed text like helpline numbers.</li>
+    <li><strong>It does not replace</strong> the model for judgment. A function cannot tell whether a message sounds like a scam.</li>
+    <li><strong>Keep each function small and pure.</strong> A pure function gives the same output for the same input and changes nothing outside itself, so it is easy to test.</li>
+    <li><strong>A function in the middle must pass something on.</strong> If it returns nothing, the next step gets <code>None</code> and fails.</li>
+    <li><strong>Code costs nothing, but reasoning does.</strong> Example 2 used 564 output tokens for a 20-token answer. Suppose 1,000 output tokens cost ₹0.20. Each verdict then costs about ₹0.11 instead of about ₹0.004, and 1 lakh verdicts a day cost about ₹11,000 instead of ₹400.</li>
+  </ul>
+  <p><a href="25-branch.html">Chapter 25</a> will let a chain choose between paths, so that each kind of input gets its own steps.</p>
+
+  <div class="block security">
+    <div class="label">Security lens</div>
+    <p>Your own functions are the best place for rules that protect users, because code follows them every time.</p>
+    <ul>
+      <li><strong>Hide personal data before it leaves your program.</strong> The DPDP Act asks you to process only the personal data that a purpose needs. A summary needs no phone number, so the model need not see one. Simple rules miss names and many formats, so use a tested tool built for finding personal data when real users are involved.</li>
+      <li><strong>Never leave the debug log on in production.</strong> <code>set_debug(True)</code> prints the full prompt, every user input and the hidden reasoning of the model. In a server log, that is a leak of personal data.</li>
+      <li><strong>Put helplines and advice in code.</strong> A model can invent a wrong number. The advice of Example 2 names the <a href="https://cybercrime.gov.in">National Cyber Crime Reporting Portal</a> and the helpline 1930. For a suspected fraud SMS, users can also report it on <a href="https://sancharsaathi.gov.in/sfc/">Chakshu, on the Sanchar Saathi portal</a>.</li>
+      <li><strong>Treat the model's answer as untrusted input.</strong> <code>format_output</code> accepts only PHISHING or SAFE and turns everything else into UNCLEAR. Every function that reads model output needs the same care.</li>
+    </ul>
+  </div>
+
+  <h2>Check yourself</h2>
+  <div class="quiz">
+    <details>
+      <summary><span class="qq">Why does <code>preprocess</code> return a dict and not just the masked text?</span></summary>
+      <div class="ans"><p>The prompt needs two values, the text and the number of hidden details. A step hands on one output, so several values travel together in a dict.</p></div>
+    </details>
+    <details>
+      <summary><span class="qq">Why must <code>show_token_usage</code> return the message that it receives?</span></summary>
+      <div class="ans"><p>It sits between the model and the parser. The parser needs the reply object, so the function must pass it on unchanged after it prints the token counts.</p></div>
+    </details>
+    <details>
+      <summary><span class="qq">Why does the advice in Example 2 come from code and not from the model?</span></summary>
+      <div class="ans"><p>Helplines and portals are fixed facts that must always be right. A model can invent a wrong number, while code gives the same correct text every time.</p></div>
+    </details>
+    <details>
+      <summary><span class="qq">What did the debug log of Example 2 reveal that the normal output did not?</span></summary>
+      <div class="ans"><p>The name of the model that answered and its hidden reasoning, 544 of 564 output tokens. The normal output showed only the short final answer.</p></div>
+    </details>
+  </div>
+
+  <section class="yourturn">
+    <span class="yt-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Your turn</span>
+    <h2 data-toc="Your turn">Make the masking stronger</h2>
+    <p>Improve <code>preprocess</code> in Example 1 so that it also hides <code>+91 98765 43210</code>, <code>98765-43210</code> and a number followed by a full stop. Add a rough rule that hides the word after "I am". Then turn on <code>set_debug(True)</code> and find your function by name in the log.</p>
+
+    <div class="hint">
+      <b>Hint. Use regular expressions instead of word tests</b>
+      <ul class="explain" style="--ex:var(--accent)">
+        <li>The module <code>re</code> can find a pattern anywhere in the text, even with spaces, dashes or a full stop around it.</li>
+        <li><code>pattern.subn("[MOBILE]", text)</code> replaces every match and also returns how many it replaced.</li>
+        <li>Indian mobile numbers start with 6, 7, 8 or 9.</li>
+      </ul>
+    </div>
+
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Show one solution<small>a stronger preprocess with regular expressions</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python"><code>import re
+
+    def preprocess(text: str) -&gt; dict:
+        """Hide mobile numbers, emails and a name after 'I am' before the model."""
+        # +91 or 0 in front is optional, then 10 digits with an optional space or dash
+        mobile = re.compile(r"(\+91[\s-]?|\b0)?\b[6-9]\d{4}[\s-]?\d{5}\b")
+        email = re.compile(r"\S+@\S+\.\w+")
+        # A rough rule for names. It is not real name detection.
+        name = re.compile(r"\b(I am|I'm|my name is)\s+\w+", re.IGNORECASE)
+
+        safe_text, mobiles = mobile.subn("[MOBILE]", text.strip())
+        safe_text, emails = email.subn("[EMAIL]", safe_text)
+        safe_text, names = name.subn(r"\1 [NAME]", safe_text)
+
+        hidden_count = mobiles + emails + names
+        print(f"[before] Hidden {hidden_count} personal details. Text now: {safe_text}")
+        return {"text": safe_text, "masked_count": hidden_count}</code></pre>
+<pre class="code" data-lang="output"><code>[before] Hidden 3 personal details. Text now: Hi, I am [NAME]. Please call me on [MOBILE] or mail [EMAIL] about my failed UPI payment of ₹4,999.</code></pre>
+        <p>The new rules hide all five forms of the number from the table, and the name after "I am". The rule for names is still rough. It misses a name written any other way, so it is no substitute for a real tool. With the debug log on, your function appears as <code>chain:preprocess</code>, with the masked text as its output.</p>
+      </div>
+    </details>
+  </section>
+
+  <h2>Key terms at a glance</h2>
+  <div class="table-wrap">
+    <table class="kw">
+      <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td>Function step</td><td>Your own code inside a chain, so that plain code does the jobs that code does better than a model.</td></tr>
+        <tr><td><code>RunnableLambda</code></td><td>A wrapper that turns an ordinary Python function into a step of a chain.</td></tr>
+        <tr><td>Preprocessing</td><td>Work on the input before the model, such as cleaning, counting or hiding data.</td></tr>
+        <tr><td>Postprocessing</td><td>Work on the answer after the model, such as formatting or adding fixed text.</td></tr>
+        <tr><td>Masking</td><td>Replacing personal data with a placeholder, such as <code>[MOBILE]</code>, before it leaves your program.</td></tr>
+        <tr><td><code>usage_metadata</code></td><td>The part of a reply object that holds the token counts of the call.</td></tr>
+        <tr><td>Debug log</td><td>A record of every step of a chain with its input and output, turned on with <code>set_debug(True)</code>.</td></tr>
+        <tr><td>Reasoning tokens</td><td>Tokens that a model writes to think before its answer. You do not see them, but you pay for them.</td></tr>
+        <tr><td>Pure function</td><td>A function that gives the same output for the same input and changes nothing outside itself.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</article>
+</main>
+
+<script src="../../assets/js/site.js?v=20261223"></script>
+</body>
+</html>

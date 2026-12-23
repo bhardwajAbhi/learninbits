@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 352" font-family="Inter, system-ui, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">Think, act and observe</title>
+  <desc id="d">A question from the user starts a loop. In a Thought, the model decides what it needs next. In an Action, the model names a tool. Your code runs the tool, such as search or calculate, and its result comes back as an Observation. The Observation leads back to a new Thought. When the model knows enough, it gives the Answer.</desc>
+  <defs><marker id="m0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#1c2230"/></marker><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#4a5263"/></marker><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#7b8292"/></marker><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#2f62c8"/></marker><marker id="m4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#0f8a6a"/></marker><marker id="m5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#7a4fc2"/></marker><marker id="m6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#b7791f"/></marker><marker id="m7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#c2552d"/></marker><marker id="m8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#5d6b7e"/></marker></defs>
+<rect x="20" y="50" width="150" height="64" rx="12" fill="#eef0f3" stroke="#5d6b7e" stroke-width="1.5"/>
+<text x="95" y="78" font-size="14" fill="#3f4a59" text-anchor="middle" font-weight="700">Question</text>
+<text x="95" y="98" font-size="11.6" fill="#4a5263" text-anchor="middle">from the user</text>
+<rect x="220" y="50" width="170" height="64" rx="12" fill="#eef3fb" stroke="#2f62c8" stroke-width="1.5"/>
+<text x="305" y="78" font-size="14" fill="#1f4a9e" text-anchor="middle" font-weight="700">Thought</text>
+<text x="305" y="98" font-size="11.6" fill="#4a5263" text-anchor="middle">what do I need next</text>
+<rect x="440" y="50" width="170" height="64" rx="12" fill="#f3f0fa" stroke="#7a4fc2" stroke-width="1.5"/>
+<text x="525" y="78" font-size="14" fill="#58378f" text-anchor="middle" font-weight="700">Action</text>
+<text x="525" y="98" font-size="11.6" fill="#4a5263" text-anchor="middle">the model names a tool</text>
+<rect x="660" y="50" width="200" height="64" rx="12" fill="#fdf4e3" stroke="#b7791f" stroke-width="1.5"/>
+<text x="760" y="78" font-size="14" fill="#8a5a12" text-anchor="middle" font-weight="700">Your code runs it</text>
+<text x="760" y="98" font-size="11.6" fill="#4a5263" text-anchor="middle">search, calculate ...</text>
+<rect x="440" y="170" width="170" height="64" rx="12" fill="#e3f4ee" stroke="#0f8a6a" stroke-width="1.5"/>
+<text x="525" y="198" font-size="14" fill="#0b6650" text-anchor="middle" font-weight="700">Observation</text>
+<text x="525" y="218" font-size="11.6" fill="#4a5263" text-anchor="middle">the result of the tool</text>
+<rect x="220" y="280" width="170" height="56" rx="12" fill="#fff" stroke="#2f62c8" stroke-width="1.8"/>
+<text x="305" y="313" font-size="14.5" fill="#1f4a9e" text-anchor="middle" font-weight="700">Answer</text>
+<path d="M172 82 L 216 82" fill="none" stroke="#1c2230" stroke-width="1.6" marker-end="url(#m0)"/>
+<path d="M392 82 L 436 82" fill="none" stroke="#1c2230" stroke-width="1.6" marker-end="url(#m0)"/>
+<path d="M612 82 L 656 82" fill="none" stroke="#1c2230" stroke-width="1.6" marker-end="url(#m0)"/>
+<path d="M760 116 V 202 H 614" fill="none" stroke="#1c2230" stroke-width="1.6" marker-end="url(#m0)"/>
+<path d="M438 202 H 305 V 118" fill="none" stroke="#1c2230" stroke-width="1.6" marker-end="url(#m0)"/>
+<text x="372" y="194" font-size="11.2" fill="#3f4a59" text-anchor="middle" font-style="italic" font-weight="600">back to a new thought</text>
+<path d="M305 236 L 305 276" fill="none" stroke="#2f62c8" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#m3)"/>
+<text x="318" y="262" font-size="11.2" fill="#1f4a9e" text-anchor="start" font-style="italic" font-weight="600">when it knows enough</text>
+</svg>

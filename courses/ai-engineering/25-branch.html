@@ -1,0 +1,1009 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Branches · AI Engineering · LearnInBits</title>
+  <meta name="description" content="Send each input to the chain that suits it best. Two guided builds route privacy, Android, fraud and network questions with RunnableBranch, and test where keyword rules go wrong.">
+  <!-- og:start -->
+  <meta property="og:site_name" content="LearnInBits">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Branches · AI Engineering">
+  <meta property="og:description" content="Send each input to the chain that suits it best. Two guided builds route privacy, Android, fraud and network questions with RunnableBranch, and test where keyword rules go wrong.">
+  <meta property="og:url" content="https://learninbits.in/courses/ai-engineering/25-branch.html">
+  <meta property="og:image" content="https://learninbits.in/assets/img/og/courses-ai-engineering-25-branch.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Branches · AI Engineering">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Branches · AI Engineering">
+  <meta name="twitter:description" content="Send each input to the chain that suits it best. Two guided builds route privacy, Android, fraud and network questions with RunnableBranch, and test where keyword rules go wrong.">
+  <meta name="twitter:image" content="https://learninbits.in/assets/img/og/courses-ai-engineering-25-branch.png">
+  <link rel="canonical" href="https://learninbits.in/courses/ai-engineering/25-branch.html">
+  <!-- og:end -->
+  <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,500;0,8..60,600;1,8..60,500&display=swap">
+  <link rel="stylesheet" href="../../assets/css/style.css?v=20261223">
+  <script>try{var t=localStorage.getItem("lib-theme");t=t?JSON.parse(t):(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="chapter" data-course="ai-engineering" data-id="25-branch">
+
+<main id="main">
+<article>
+
+  <div class="block oneline">
+    <div class="label">In one line</div>
+    <p>A branch checks each input and sends it to the chain that suits it best. Inputs that fit no rule go to a default chain.</p>
+  </div>
+
+  <section class="learn">
+    <h2>What you will learn</h2>
+    <ul>
+      <li>How one chain can choose a different path for each input</li>
+      <li>Why the order of the checks matters, and why every branch needs a default</li>
+      <li>Where simple keyword rules send an input down the wrong path</li>
+      <li>How to keep an answer in a form that suits the place where it goes</li>
+    </ul>
+    <p class="needs">Read <a href="21-chain-composition.html">chapter 21</a> first. That chapter joined a prompt, a model and a parser into one chain.</p>
+  </section>
+
+  <h2>The idea</h2>
+  <p>In chapters 21 to 24, every input took the same path through a chain. Real questions differ. A privacy question needs a privacy expert, and a fraud victim needs urgent steps with a helpline. One prompt cannot be the best for both.</p>
+  <p><strong>RunnableBranch</strong> lets a chain choose its path. You give it pairs of a condition and a chain, and one default chain at the end. For each input, it checks the conditions in order. The first condition that is true picks the chain, and only that chain runs.</p>
+  <p>A condition is a small function that returns <code>True</code> or <code>False</code>. In this chapter, the conditions look for keywords in the question. If no condition is true, the default chain runs, so every input still gets an answer.</p>
+
+  <div class="block analogy">
+    <div class="label">Real-life analogy</div>
+    <p>At many bank branches in India, a token machine stands near the door. You press a button for cash, for a passbook update or for a loan, and the token sends you to the right counter. If your work fits no button, the token sends you to the enquiry counter. A branch in a chain works the same way. The buttons are the conditions, and the enquiry counter is the default chain.</p>
+  </div>
+
+  <h2>The idea in one picture</h2>
+  <p>The checks run from top to bottom. The first yes decides the chain, and the other chains do nothing.</p>
+  <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-25-idea.svg" alt="One input, a dict with the key query, goes to check 1, privacy words. If yes, privacy_chain runs. If no, check 2 looks for mobile words. If yes, mobile_chain runs. If no, the default general_chain runs. Each chain is a prompt, the model and a parser. The answer comes from that one chain. The checks run in order, the first yes wins, and only that chain calls the model." loading="lazy"></div>
+      <figcaption>The checks run in order, and one chain answers.</figcaption>
+    </figure>
+
+  <p>A condition can be a rule in your code or a call to a model that sorts the question. Both have a place.</p>
+  <div class="table-wrap">
+      <table>
+        <thead><tr><th></th><th>Rules in code</th><th>A model that sorts the question</th></tr></thead>
+        <tbody>
+          <tr><td>Cost</td><td>Free, no call to a model</td><td>One extra call for each input</td></tr>
+          <tr><td>Speed</td><td>Instant</td><td>Adds the time of one call</td></tr>
+          <tr><td>Same result every time</td><td>Yes</td><td>Usually, at temperature 0</td></tr>
+          <tr><td>Understands meaning</td><td>No, it sees only the words in its list</td><td>Yes, it reads the whole question</td></tr>
+          <tr><td>Easy to test</td><td>Yes, without a model</td><td>Harder, because the label can change</td></tr>
+        </tbody>
+      </table>
+    </div>
+  <p>Both examples in this chapter use rules in code, because they are free and easy to test. <em>Your turn</em> tries a model that sorts the question.</p>
+
+  <h2>What we build in this chapter</h2>
+  <p>Both programs build three chains and one branch that picks between them. Each program then sends three questions through the branch. Only the kinds of question, the keywords, the prompts and the model change between the two programs.</p>
+
+  <div class="build-cards">
+    <div class="build-card" style="--ex:#2f62c8">
+      <span class="ex-tag"><b>1</b>Example 1</span>
+      <h3>Privacy and Android questions with Gemini</h3>
+      <dl>
+        <dt>Aim</dt><dd>Your code sorts each question, and Gemini answers it with the chain made for that kind of question.</dd>
+        <dt>Problem</dt><dd>A privacy question, an Android question and a general question each need a different expert.</dd>
+        <dt>Input</dt><dd>Three questions, about DPDP consent, an Android permission and a firewall.</dd>
+        <dt>Expected output</dt><dd>The route and the answer for each question, for example<code class="expect">Route: <b>privacy</b></code></dd>
+        <dt>Model</dt><dd><span class="model-chip">Gemini 3.1 Flash Lite</span></dd>
+      </dl>
+    </div>
+    <div class="build-card" style="--ex:#0f8a6a">
+      <span class="ex-tag"><b>2</b>Example 2</span>
+      <h3>Fraud and network questions with Ling</h3>
+      <dl>
+        <dt>Aim</dt><dd>The same kind of router sends fraud questions and network questions to their own chains.</dd>
+        <dt>Problem</dt><dd>A fraud victim needs urgent steps and a helpline, while a network question needs a clear explanation.</dd>
+        <dt>Input</dt><dd>Three questions, about an OTP for a UPI refund, public WiFi and a hash function.</dd>
+        <dt>Expected output</dt><dd>The route and the answer for each question, with cybercrime.gov.in and 1930 in the fraud answer.</dd>
+        <dt>Model</dt><dd><span class="model-chip">Ling 3.0 Flash, through OpenRouter</span></dd>
+      </dl>
+    </div>
+  </div>
+  <p>The DPDP Act is the Digital Personal Data Protection Act, 2023, the data protection law of India. Ling 3.0 Flash from inclusionAI was the model of Example 2 in <a href="24-lambda.html">chapter 24</a>.</p>
+
+  <!-- ================= EXAMPLE 1 ================= -->
+  <section class="example" style="--ex:#2f62c8">
+
+    <div class="example-banner">
+      <div class="eb-tag">Example 1 · Guided build</div>
+      <h2 data-toc="Example 1, privacy and Android">A router for privacy and Android questions</h2>
+      <p>Your code sorts three questions by their keywords. Gemini then answers each one with the prompt of its own chain.</p>
+      <div class="eb-row">
+        <span class="eb-chip">Gemini 3.1 Flash Lite</span>
+        <span class="eb-chip">src/24_branch_google.py</span>
+        <a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/24_branch_google.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>View on GitHub</a>
+      </div>
+    </div>
+
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-25-ex1-flow.svg" alt="Input, {&quot;query&quot; &quot;...&quot;}, One question, as a dict with the key query. Check, classify_query(x), Looks for keywords in the question, in lowercase, Returns privacy, mobile or general. Branch, RunnableBranch, privacy goes to privacy_chain, mobile goes to mobile_chain, Anything else goes to general_chain, the default. Model, llm, Gemini 3.1 Flash Lite answers with the prompt of the chosen chain. Parser, parser, Turns the reply into plain text. A loop goes back from stage 5 to stage 1, 3 queries." loading="lazy"></div>
+      <figcaption>The program of Example 1, with one branch and three chains.</figcaption>
+    </figure>
+
+    <h3 class="step"><span class="sn">Step 1</span>Create the file</h3>
+    <p>In your project folder, create the file <code>src/24_branch_google.py</code>. The docstring states the idea. The branch checks the conditions in order and uses the chain of the first true one.</p>
+<pre class="code" data-lang="python" data-file="src/24_branch_google.py"><code>"""
+Title: RunnableBranch for Conditional Routing (Google Generative AI)
+
+RunnableBranch checks a list of conditions in order and sends the input to
+the chain of the first condition that is true. If none is true, it uses the
+default chain, so each type of query gets the chain that suits it best.
+
+uv run python src/24_branch_google.py
+"""</code></pre>
+
+    <h3 class="step"><span class="sn">Step 2</span>Import what you need</h3>
+<pre class="code" data-lang="python"><code>from dotenv import load_dotenv
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnableBranch</code></pre>
+    <ul class="explain">
+      <li><code>RunnableBranch</code> from <code>langchain_core.runnables</code> is new in this chapter.</li>
+      <li>The other imports are the model, the prompt and the parser of chapter 2.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 3</span>Create the model and the parser</h3>
+<pre class="code" data-lang="python"><code>def main():
+    load_dotenv()
+
+    # Initialize the model
+    llm = ChatGoogleGenerativeAI(
+        model="gemini-3.1-flash-lite",
+        temperature=0,
+    )</code></pre>
+<pre class="code" data-lang="python"><code>    # Parser to extract the text from the model response
+    parser = StrOutputParser()</code></pre>
+    <ul class="explain">
+      <li>All three chains share this one model and this one parser. Only their prompts differ.</li>
+      <li><code>temperature=0</code> keeps the answers steady from one run to the next.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 4</span>Write one chain for each kind of question</h3>
+<pre class="code" data-lang="python"><code>    # Specialized chains for different query types
+    privacy_chain = (
+        ChatPromptTemplate.from_template(
+            "You are a privacy advisor for Indian apps. Answer in 3 short points, in simple words, "
+            "and mention the DPDP Act, 2023 where it fits: {query}"
+        )
+        | llm
+        | parser
+    )
+
+    mobile_chain = (
+        ChatPromptTemplate.from_template(
+            "You are an Android security analyst. Say what the risk is and "
+            "one thing the user should check: {query}"
+        )
+        | llm
+        | parser
+    )
+
+    general_chain = ChatPromptTemplate.from_template("Answer this question in two sentences: {query}") | llm | parser</code></pre>
+    <ul class="explain">
+      <li><code>privacy_chain</code> gives the model the role of a privacy advisor. It asks for three short points and a mention of the DPDP Act where it fits.</li>
+      <li><code>mobile_chain</code> gives the role of an Android security analyst. It asks for the risk and one thing to check.</li>
+      <li><code>general_chain</code> has no role. It asks for an answer in two sentences, because it serves every question that the other two do not.</li>
+      <li>Each chain is a prompt, the model and a parser, as in chapter 2. A branch treats each one as a single step.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 5</span>Sort the question by its keywords</h3>
+<pre class="code" data-lang="python"><code>    # Classification function
+    def classify_query(input_dict: dict) -&gt; str:
+        query = input_dict["query"].lower()
+        if any(word in query for word in ["dpdp", "consent", "personal data", "privacy"]):
+            return "privacy"
+        elif any(word in query for word in ["android", "apk", "permission", "sms"]):
+            return "mobile"
+        return "general"</code></pre>
+    <ul class="explain">
+      <li><code>.lower()</code> turns the question into lowercase, so that "DPDP" and "dpdp" both match.</li>
+      <li><code>any(word in query for word in [...])</code> is true if at least one word of the list appears in the question.</li>
+      <li>The privacy words come first. A question with words from both lists therefore counts as privacy.</li>
+      <li>A question with none of the words returns <code>"general"</code>.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 6</span>Build the branch</h3>
+<pre class="code" data-lang="python"><code>    # Route based on classification
+    router = RunnableBranch(
+        (lambda x: classify_query(x) == "privacy", privacy_chain),
+        (lambda x: classify_query(x) == "mobile", mobile_chain),
+        general_chain,  # Default fallback
+    )</code></pre>
+    <ul class="explain">
+      <li>Each pair holds a condition and a chain. The condition is a <code>lambda</code> that receives the input dict and returns <code>True</code> or <code>False</code>.</li>
+      <li>The last argument is a chain without a condition. It is the default, and it runs when no condition is true.</li>
+      <li>The default is required. <code>RunnableBranch</code> with fewer than two arguments raises <code>ValueError: RunnableBranch requires at least two branches</code>.</li>
+      <li>The branch is itself a runnable, so <code>router.invoke()</code> works like the <code>invoke()</code> of any chain.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 7</span>Run it on three questions</h3>
+<pre class="code" data-lang="python"><code>    # Test different query types
+    queries = [
+        "How should an app take consent before collecting personal data under DPDP?",
+        "Why does this Android APK ask for the SEND_SMS permission?",
+        "What does a firewall do?",
+    ]
+
+    for i, query in enumerate(queries, 1):
+        print(f"\n{'=' * 60}")
+        print(f"Query {i}: {query}")
+        print(f"Route: {classify_query({'query': query})}")
+        print("-" * 60)
+        result = router.invoke({"query": query})
+        print(result)</code></pre>
+<pre class="code" data-lang="python"><code>if __name__ == "__main__":
+    main()</code></pre>
+<pre class="code" data-lang="bash"><code>uv run python src/24_branch_google.py</code></pre>
+    <ul class="explain">
+      <li>The three questions fit the three chains, one each.</li>
+      <li>The <code>Route</code> line calls <code>classify_query</code> directly, only to print the route. The branch then checks the question again by itself.</li>
+    </ul>
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Show the full output<small>38 lines</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="output"><code>============================================================
+Query 1: How should an app take consent before collecting personal data under DPDP?
+Route: privacy
+------------------------------------------------------------
+As a privacy advisor, here is how your app should handle consent under the **DPDP Act, 2023**:
+
+1. **Be Clear and Specific:** You must provide a simple, easy-to-understand notice (in English or any of the 22 languages in the Eighth Schedule) explaining exactly what data you are collecting and why.
+2. **Make it an Active Choice:** Consent must be "free, specific, informed, unconditional, and unambiguous." Use a clear "I Agree" button; do not use pre-ticked boxes or forced consent.
+3. **Provide an Easy Exit:** Under the DPDP Act, users have the right to withdraw their consent at any time. You must provide a simple, user-friendly way for them to revoke permission as easily as they gave it.
+
+============================================================
+Query 2: Why does this Android APK ask for the SEND_SMS permission?
+Route: mobile
+------------------------------------------------------------
+As an Android security analyst, here is the breakdown of the `SEND_SMS` permission:
+
+### The Risk
+The `SEND_SMS` permission allows an application to send text messages from your device without your direct interaction or knowledge. The primary security risks include:
+
+*   **Financial Fraud (Premium Rate SMS):** Malicious apps can send messages to premium-rate numbers, causing unauthorized charges on your mobile phone bill.
+*   **Botnet/Spam Propagation:** The app may use your device to send spam or phishing links to your entire contact list, potentially getting your phone number blacklisted or causing your carrier to suspend your service.
+*   **Data Exfiltration:** The app could send sensitive information (like device identifiers or personal data) from your phone to a remote server via SMS, bypassing standard internet-based firewalls.
+*   **Bypassing 2FA:** If the app also has permission to read your SMS, it could intercept and send out One-Time Passwords (OTPs) or 2FA codes to hijack your other accounts.
+
+### One Thing You Should Check
+**Check the app’s "Core Functionality" vs. the Permission:**
+Ask yourself: *Does this app actually need to send text messages to function?* 
+
+*   **Legitimate use:** A messaging app (like WhatsApp or Signal) or a two-factor authentication app.
+*   **Suspicious use:** A flashlight app, a calculator, a wallpaper app, or a simple game. 
+
+If the app’s primary purpose has nothing to do with communication, **do not grant the permission.** If the app refuses to run without it, uninstall the app immediately, as it is likely behaving maliciously. You can check which apps have this permission by going to **Settings &gt; Apps &gt; Special app access &gt; Premium SMS access** (on many Android versions).
+
+============================================================
+Query 3: What does a firewall do?
+Route: general
+------------------------------------------------------------
+A firewall acts as a security barrier that monitors and controls incoming and outgoing network traffic based on predetermined security rules. By filtering this data, it blocks unauthorized access while allowing legitimate communication to pass through, effectively protecting a private network from cyber threats.</code></pre>
+      </div>
+    </details>
+
+    <h3 class="step"><span class="sn">Read</span>Read the routes and the answers</h3>
+    <p>Each question reached the chain that was planned for it.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Question</th><th>Route</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td>Consent under DPDP</td><td><code>privacy</code></td><td>It contains "consent", "personal data" and "dpdp"</td></tr>
+          <tr><td>The <code>SEND_SMS</code> permission</td><td><code>mobile</code></td><td>It contains "android", "apk" and "permission", and "send_sms" contains "sms"</td></tr>
+          <tr><td>What a firewall does</td><td><code>general</code></td><td>It contains none of the words, so the default chain answered</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><strong>The privacy answer.</strong> It gave three points, as its chain asked, and each one matches the DPDP Act. The notice can be in English or in a language of the Eighth Schedule, under Section 5(3). Consent must be free, specific, informed, unconditional and unambiguous, under Section 6(1). Withdrawing consent must be as easy as giving it, under Section 6(4).</p>
+    <p><strong>The Android answer.</strong> It named the risk and one thing to check, as its chain asked. The four risks are real, and so is the setting <code>Premium SMS access</code>.</p>
+    <p>One example is wrong, though. It calls WhatsApp, Signal and two-factor apps legitimate users of <code>SEND_SMS</code>. WhatsApp sends its messages over the internet, and Signal dropped SMS support in 2023. An authenticator app makes its codes on the phone and sends no SMS. The default SMS app is the clear legitimate case.</p>
+    <p>Gemini 3.1 Flash Lite is a small and fast model, and it worked here without tools. It answered from memory, and a slip in an example is typical of that.</p>
+    <p><strong>The general answer.</strong> Two correct sentences about a firewall, as the default chain asked.</p>
+
+    <h3 class="step"><span class="sn">Learn</span>What this run teaches</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>What happened</th><th>Example</th><th>What it means</th></tr></thead>
+        <tbody>
+          <tr><td>Each question reached its own chain</td><td>privacy, mobile, general</td><td>One branch picks the chain, and the rest of the code stays the same</td></tr>
+          <tr><td>Each chain shaped its answer</td><td>Three points with DPDP, the risk and one check</td><td>Each path can have its own prompt and even its own model</td></tr>
+          <tr><td>The default caught the rest</td><td>The firewall question</td><td>Every input gets an answer, even one that fits no rule</td></tr>
+          <tr><td><code>classify_query</code> ran up to three times for one question</td><td>Once for the print and once for each condition</td><td>Free for a keyword check, costly if a check calls a model</td></tr>
+          <tr><td>The model slipped on an example</td><td>WhatsApp and Signal</td><td>Check the facts in an answer, even when the route is right</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The repeated check costs nothing here, because a keyword check takes almost no time. A check that calls a model is different. It is better to sort the question once, keep the label in the input and let the conditions read it. <em>Your turn</em> does this with <code>RunnablePassthrough.assign()</code> from chapter 22.</p>
+
+    <h3 class="step"><span class="sn">Inside</span>What happens inside one run</h3>
+    <p>Only the chosen chain calls the model. The checks run on your own computer, before that call.</p>
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-25-ex1-seq.svg" alt="A sequence diagram with the lanes main(), router, Gemini API. Step 1, main() to main(), classify_query(x), prints Route, privacy. Step 2, main() to router, router.invoke(query), one question as a dict. Step 3, router to router, conditions in order, privacy_chain wins. Step 4, router to Gemini API, prompt and llm, call 1, the prompt of that chain only. Step 5, Gemini API to router, AIMessage, the answer. Step 6, router to main(), result, plain text from the parser. Steps 1 to 6 repeat, for each of the 3 queries." loading="lazy"></div>
+      <figcaption>Inside one run of Example 1, step by step.</figcaption>
+    </figure>
+
+    <details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Full code of Example 1<small>src/24_branch_google.py</small></span><a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/24_branch_google.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>GitHub</a></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python" data-file="src/24_branch_google.py"><code>"""
+Title: RunnableBranch for Conditional Routing (Google Generative AI)
+
+RunnableBranch checks a list of conditions in order and sends the input to
+the chain of the first condition that is true. If none is true, it uses the
+default chain, so each type of query gets the chain that suits it best.
+
+uv run python src/24_branch_google.py
+"""
+
+from dotenv import load_dotenv
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnableBranch
+
+
+def main():
+    load_dotenv()
+
+    # Initialize the model
+    llm = ChatGoogleGenerativeAI(
+        model="gemini-3.1-flash-lite",
+        temperature=0,
+    )
+
+    # Parser to extract the text from the model response
+    parser = StrOutputParser()
+
+    # Specialized chains for different query types
+    privacy_chain = (
+        ChatPromptTemplate.from_template(
+            "You are a privacy advisor for Indian apps. Answer in 3 short points, in simple words, "
+            "and mention the DPDP Act, 2023 where it fits: {query}"
+        )
+        | llm
+        | parser
+    )
+
+    mobile_chain = (
+        ChatPromptTemplate.from_template(
+            "You are an Android security analyst. Say what the risk is and "
+            "one thing the user should check: {query}"
+        )
+        | llm
+        | parser
+    )
+
+    general_chain = ChatPromptTemplate.from_template("Answer this question in two sentences: {query}") | llm | parser
+
+    # Classification function
+    def classify_query(input_dict: dict) -&gt; str:
+        query = input_dict["query"].lower()
+        if any(word in query for word in ["dpdp", "consent", "personal data", "privacy"]):
+            return "privacy"
+        elif any(word in query for word in ["android", "apk", "permission", "sms"]):
+            return "mobile"
+        return "general"
+
+    # Route based on classification
+    router = RunnableBranch(
+        (lambda x: classify_query(x) == "privacy", privacy_chain),
+        (lambda x: classify_query(x) == "mobile", mobile_chain),
+        general_chain,  # Default fallback
+    )
+
+    # Test different query types
+    queries = [
+        "How should an app take consent before collecting personal data under DPDP?",
+        "Why does this Android APK ask for the SEND_SMS permission?",
+        "What does a firewall do?",
+    ]
+
+    for i, query in enumerate(queries, 1):
+        print(f"\n{'=' * 60}")
+        print(f"Query {i}: {query}")
+        print(f"Route: {classify_query({'query': query})}")
+        print("-" * 60)
+        result = router.invoke({"query": query})
+        print(result)
+
+
+if __name__ == "__main__":
+    main()
+</code></pre>
+      </div>
+    </details>
+  </section>
+
+  <!-- ================= EXAMPLE 2 ================= -->
+  <section class="example" style="--ex:#0f8a6a">
+
+    <div class="example-banner">
+      <div class="eb-tag">Example 2 · Guided build</div>
+      <h2 data-toc="Example 2, fraud and network">A router for fraud and network questions</h2>
+      <p>The same kind of router, with a chain for fraud victims and a chain for network questions. Ling answers each one.</p>
+      <div class="eb-row">
+        <span class="eb-chip">Ling 3.0 Flash, through OpenRouter</span>
+        <span class="eb-chip">src/24_branch_openrouter.py</span>
+        <a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/24_branch_openrouter.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>View on GitHub</a>
+      </div>
+    </div>
+
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-25-ex2-flow.svg" alt="Input, {&quot;query&quot; &quot;...&quot;}, One question, as a dict with the key query. Check, classify_query(x), Looks for fraud words first, then network words, Returns fraud, network or general. Branch, RunnableBranch, fraud goes to fraud_chain, network goes to network_chain, Anything else goes to general_chain, the default. Model, llm, Ling 3.0 Flash answers with the prompt of the chosen chain. Parser, parser, Turns the reply into plain text. A loop goes back from stage 5 to stage 1, 3 queries." loading="lazy"></div>
+      <figcaption>The program of Example 2, with one branch and three chains.</figcaption>
+    </figure>
+
+    <p>A <span class="same">Same</span> mark tells you that a part has the same job as in Example 1. A <span class="new">New</span> mark tells you what is different.</p>
+
+    <h3 class="step"><span class="sn">Steps 1 to 3</span>File, imports, model and parser</h3>
+<pre class="code" data-lang="python" data-file="src/24_branch_openrouter.py"><code>from dotenv import load_dotenv
+from langchain_openrouter import ChatOpenRouter
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnableBranch</code></pre>
+<pre class="code" data-lang="python"><code>def main():
+    load_dotenv()
+
+    # Initialize the model
+    llm = ChatOpenRouter(
+        model="inclusionai/ling-3.0-flash",
+        temperature=0,
+    )
+
+    # Parser to extract the text from the model response
+    parser = StrOutputParser()</code></pre>
+    <ul class="explain">
+      <li><span class="new">New</span><code>ChatOpenRouter</code> with Ling 3.0 Flash, <code>inclusionai/ling-3.0-flash</code>.</li>
+      <li><span class="same">Same</span><code>RunnableBranch</code>, the prompt template, the parser and <code>temperature=0</code>.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 4</span>A chain for fraud and a chain for network questions</h3>
+<pre class="code" data-lang="python"><code>    # Specialized chains for different query types
+    fraud_chain = (
+        ChatPromptTemplate.from_template(
+            "You are a cyber fraud helpline advisor in India. In 3 short steps, tell the person "
+            "what to do right now. If money may be lost, mention cybercrime.gov.in and 1930: {query}"
+        )
+        | llm
+        | parser
+    )
+
+    network_chain = (
+        ChatPromptTemplate.from_template(
+            "You are a network security engineer. Explain the risk in simple words "
+            "and give one fix: {query}"
+        )
+        | llm
+        | parser
+    )
+
+    general_chain = ChatPromptTemplate.from_template("Answer this question in two sentences: {query}") | llm | parser</code></pre>
+    <ul class="explain">
+      <li><span class="new">New</span><code>fraud_chain</code> gives the role of a cyber fraud helpline advisor in India. It asks for three short steps and names <code>cybercrime.gov.in</code> and 1930 for the case where money is at risk.</li>
+      <li><span class="new">New</span><code>network_chain</code> gives the role of a network security engineer. It asks for the risk in simple words and one fix.</li>
+      <li><span class="same">Same</span><code>general_chain</code>, the default, with two sentences.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Step 5</span>New keywords, with fraud first</h3>
+<pre class="code" data-lang="python"><code>    # Classification function
+    def classify_query(input_dict: dict) -&gt; str:
+        query = input_dict["query"].lower()
+        if any(word in query for word in ["otp", "upi", "kyc", "scam"]):
+            return "fraud"
+        elif any(word in query for word in ["wifi", "vpn", "https", "certificate"]):
+            return "network"
+        return "general"</code></pre>
+    <ul class="explain">
+      <li><span class="new">New</span>The fraud words are <code>otp</code>, <code>upi</code>, <code>kyc</code> and <code>scam</code>. The network words are <code>wifi</code>, <code>vpn</code>, <code>https</code> and <code>certificate</code>.</li>
+      <li><span class="new">New</span>Fraud comes first, so a question with words from both lists goes to <code>fraud_chain</code>. A fraud victim needs help fast, so this order is a deliberate choice.</li>
+      <li><span class="same">Same</span>The lowercase step and the test with <code>any()</code>.</li>
+    </ul>
+
+    <h3 class="step"><span class="sn">Steps 6 and 7</span>The branch and the three questions</h3>
+<pre class="code" data-lang="python"><code>    # Route based on classification
+    router = RunnableBranch(
+        (lambda x: classify_query(x) == "fraud", fraud_chain),
+        (lambda x: classify_query(x) == "network", network_chain),
+        general_chain,  # Default fallback
+    )
+
+    # Test different query types
+    queries = [
+        "Someone asked me to share an OTP to receive a UPI refund. What should I do?",
+        "Is it safe to use public WiFi without a VPN for banking?",
+        "What is a hash function?",
+    ]</code></pre>
+<pre class="code" data-lang="bash"><code>uv run python src/24_branch_openrouter.py</code></pre>
+    <ul class="explain">
+      <li><span class="same">Same</span>The branch, with the default chain last.</li>
+      <li><span class="new">New</span>Three new questions, one for each chain.</li>
+    </ul>
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Show the full output<small>60 lines</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="output"><code>============================================================
+Query 1: Someone asked me to share an OTP to receive a UPI refund. What should I do?
+Route: fraud
+------------------------------------------------------------
+1. **Stop &amp; Hang Up:** Do not share the OTP under any circumstances; immediately end the call. 
+2. **Secure Your Account:** Block your UPI app or contact your bank right away to freeze your account. 
+3. **Report the Crime:** Since money may be lost, file a complaint at cybercrime.gov.in and call the helpline at 1930.
+
+============================================================
+Query 2: Is it safe to use public WiFi without a VPN for banking?
+Route: network
+------------------------------------------------------------
+## 🔒 Is It Safe to Use Public WiFi Without a VPN for Banking?
+
+### **Short Answer: No, it's not safe.**
+
+---
+
+### 🔍 The Risk in Simple Words
+
+Think of public WiFi (like at a coffee shop or airport) as a **shared open road** where anyone can look over your shoulder.
+
+When you log into your bank without a VPN, your sensitive information — like your **passwords, account numbers, and transaction details** — travels through that road in a way that **hackers nearby can potentially intercept**.
+
+Here's what can go wrong:
+
+- **Man-in-the-Middle Attack:** A hacker secretly sits between you and the bank's website, reading everything you send and receive — like reading your mail before it reaches its destination.
+- **Fake WiFi Networks:** A hacker can set up a fake network called "Free_Airport_WiFi" that looks real. Once you connect, **all your traffic goes through their device**.
+- **Session Hijacking:** Even if the site is encrypted (HTTPS), a skilled attacker can sometimes steal your active session and **access your account without needing your password**.
+
+&gt; ⚠️ Even if the banking site uses HTTPS (the padlock icon), public WiFi still carries extra risk because the network itself is uncontrolled.
+
+---
+
+### ✅ The One Fix: **Use a VPN**
+
+A **VPN (Virtual Private Network)** creates a **private, encrypted tunnel** between your device and a secure server.
+
+Think of it like putting your data inside a **locked armored truck** instead of sending it on an open road.
+
+**How it helps:**
+- Encrypts all your internet traffic
+- Hides your activity from anyone else on the same WiFi network
+- Makes it nearly impossible for hackers to read or steal your banking data
+
+---
+
+### 🛡️ Bonus Best Practices
+- ✅ Use your **mobile data** (4G/5G) instead of public WiFi for banking — it's much harder to intercept
+- ✅ Make sure the banking site shows **HTTPS** (padlock icon)
+- ✅ Enable **two-factor authentication (2FA)** on your bank account
+- ✅ Never save passwords on public devices
+
+**Bottom line:** A VPN is your best single defense when you *must* use public WiFi for anything sensitive.
+
+============================================================
+Query 3: What is a hash function?
+Route: general
+------------------------------------------------------------
+A hash function is a mathematical algorithm that takes an input (or "message") and returns a fixed-size string of characters, which is typically a hexadecimal number known as a hash value or digest. It is designed to be a one-way function, meaning it is computationally infeasible to reverse the process and retrieve the original input from the hash value.</code></pre>
+      </div>
+    </details>
+
+    <h3 class="step"><span class="sn">Read</span>Read the routes and the answers</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Question</th><th>Route</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td>An OTP for a UPI refund</td><td><code>fraud</code></td><td>It contains "otp" and "upi"</td></tr>
+          <tr><td>Public WiFi without a VPN</td><td><code>network</code></td><td>It contains "wifi" and "vpn"</td></tr>
+          <tr><td>What a hash function is</td><td><code>general</code></td><td>It contains none of the words</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><strong>The fraud answer.</strong> It gave three short steps and named cybercrime.gov.in and 1930, as the chain asked. The core advice is right. Never share an OTP.</p>
+    <p>Two details fit the question less well. The answer assumes a phone call, and the question did not say so. Freezing the account is strong advice for someone who already shared an OTP, but this person only received a request.</p>
+    <p>The answer also misses the most useful fact for this scam. NPCI, which runs UPI, states that a UPI PIN is not required for receiving money. A refund needs no action from you at all, so any request for a PIN or an OTP is a sign of fraud.</p>
+    <p><strong>The network answer.</strong> It is right that public WiFi carries risk and that a fake network is a real danger. Three parts of it go too far.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>In the answer</th><th>The problem</th></tr></thead>
+        <tbody>
+          <tr><td>A VPN as "the one fix", then four more tips</td><td>The chain asked for one fix. The answer added a list of bonus practices</td></tr>
+          <tr><td>Session hijacking "even if the site is encrypted (HTTPS)"</td><td>HTTPS encrypts the whole session, so this attack is rare on its own. The real danger is a user who accepts a certificate warning or types into a fake page</td></tr>
+          <tr><td>"A VPN is your best single defense"</td><td>Mobile data is simpler for banking, and the answer itself lists it. A VPN also moves your trust to the VPN provider</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Ling 3.0 Flash worked here without tools, from memory alone. Models of this size often write more than a prompt asks for and state a rare risk as a common one.</p>
+
+    <div class="block note">
+      <div class="label">Emojis and markdown in an answer</div>
+      <p>The WiFi answer holds 9 emojis, three lines of dashes, headings and bold marks. The prompt asked for none of them. Many models write as if for a chat app, which turns these marks into icons and styles.</p>
+      <ul>
+        <li><strong>Where they break.</strong> An SMS, a push notification, a plain-text email or a log shows the raw marks, such as <code>**</code> and <code>##</code>. An older screen shows an empty box in place of an emoji.</li>
+        <li><strong>What they cost.</strong> An emoji often takes more than one token, and the extra headings and lists add many more. One emoji in an SMS switches the whole message to Unicode. One part then holds 70 characters instead of 160, so the same text needs more parts and costs more to send.</li>
+        <li><strong>How they sound.</strong> A screen reader reads each emoji aloud by its name, so a list of ticks becomes noise for a user who cannot see the screen.</li>
+      </ul>
+      <p>If these marks do not suit the place where your answer goes, remove them. Here are three ways, the cheapest first.</p>
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th>Way</th><th>Cost</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><td>Add a rule to the prompt, such as <code>Plain text only. No emojis, no markdown.</code></td><td>Free</td><td>Models follow it most of the time, but not always</td></tr>
+          <tr><td>Remove the marks with a function after the parser, as in chapter 24</td><td>Free</td><td>Exact, but it removes only the marks, and a long answer stays long</td></tr>
+          <tr><td>Ask the model to rewrite the answer in a second call</td><td>One more call for each answer</td><td>The last resort, because it doubles the calls</td></tr>
+        </tbody>
+      </table>
+    </div>
+      <p>Use the first two together. The prompt rule makes most answers clean, and the function catches the rest. <em>Your turn</em> has a tested function.</p>
+    </div>
+    <p><strong>The general answer.</strong> Two correct sentences about a hash function, as the default chain asked.</p>
+
+    <h3 class="step"><span class="sn">Learn</span>What this run teaches</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>What happened</th><th>Example</th><th>What it means</th></tr></thead>
+        <tbody>
+          <tr><td>The fraud chain named the helplines</td><td>cybercrime.gov.in and 1930</td><td>A prompt can ask for fixed facts, but code guarantees them, as chapter 24 showed</td></tr>
+          <tr><td>The fraud answer missed a key fact</td><td>No UPI PIN to receive money</td><td>Put the facts that matter most in code or in the prompt</td></tr>
+          <tr><td>The network answer ignored "one fix"</td><td>A VPN and four more tips</td><td>A prompt rule about length or form is a request, not a guarantee</td></tr>
+          <tr><td>The answer came with emojis and markdown</td><td>9 emojis and headings</td><td>Ask for the form that suits the place where the answer goes</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="step"><span class="sn">Inside</span>What happens inside one run</h3>
+    <p>The calls are the same as in Example 1. The checks run in your code, and one chain calls the model.</p>
+    <figure class="diagram">
+      <div class="frame"><img src="../../assets/img/diagrams/ai-25-ex2-seq.svg" alt="A sequence diagram with the lanes main(), router, OpenRouter API. Step 1, main() to main(), classify_query(x), prints Route, fraud. Step 2, main() to router, router.invoke(query), one question as a dict. Step 3, router to router, conditions in order, fraud_chain wins. Step 4, router to OpenRouter API, prompt and llm, call 1, the prompt of that chain only. Step 5, OpenRouter API to router, AIMessage, the answer. Step 6, router to main(), result, plain text from the parser. Steps 1 to 6 repeat, for each of the 3 queries." loading="lazy"></div>
+      <figcaption>Inside one run of Example 2, step by step.</figcaption>
+    </figure>
+
+    <details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Full code of Example 2<small>src/24_branch_openrouter.py</small></span><a class="gh-btn" href="https://github.com/bhardwajAbhi/ai-engineering/blob/main/src/24_branch_openrouter.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6a4.7 4.7 0 0 1 1.3-3.2c-.1-.3-.6-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2a4.7 4.7 0 0 1 1.3 3.2c0 4.6-2.8 5.6-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>GitHub</a></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python" data-file="src/24_branch_openrouter.py"><code>"""
+Title: RunnableBranch for Conditional Routing (OpenRouter)
+
+RunnableBranch checks a list of conditions in order and sends the input to
+the chain of the first condition that is true. If none is true, it uses the
+default chain, so each type of query gets the chain that suits it best.
+
+uv run python src/24_branch_openrouter.py
+"""
+
+from dotenv import load_dotenv
+from langchain_openrouter import ChatOpenRouter
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnableBranch
+
+
+def main():
+    load_dotenv()
+
+    # Initialize the model
+    llm = ChatOpenRouter(
+        model="inclusionai/ling-3.0-flash",
+        temperature=0,
+    )
+
+    # Parser to extract the text from the model response
+    parser = StrOutputParser()
+
+    # Specialized chains for different query types
+    fraud_chain = (
+        ChatPromptTemplate.from_template(
+            "You are a cyber fraud helpline advisor in India. In 3 short steps, tell the person "
+            "what to do right now. If money may be lost, mention cybercrime.gov.in and 1930: {query}"
+        )
+        | llm
+        | parser
+    )
+
+    network_chain = (
+        ChatPromptTemplate.from_template(
+            "You are a network security engineer. Explain the risk in simple words "
+            "and give one fix: {query}"
+        )
+        | llm
+        | parser
+    )
+
+    general_chain = ChatPromptTemplate.from_template("Answer this question in two sentences: {query}") | llm | parser
+
+    # Classification function
+    def classify_query(input_dict: dict) -&gt; str:
+        query = input_dict["query"].lower()
+        if any(word in query for word in ["otp", "upi", "kyc", "scam"]):
+            return "fraud"
+        elif any(word in query for word in ["wifi", "vpn", "https", "certificate"]):
+            return "network"
+        return "general"
+
+    # Route based on classification
+    router = RunnableBranch(
+        (lambda x: classify_query(x) == "fraud", fraud_chain),
+        (lambda x: classify_query(x) == "network", network_chain),
+        general_chain,  # Default fallback
+    )
+
+    # Test different query types
+    queries = [
+        "Someone asked me to share an OTP to receive a UPI refund. What should I do?",
+        "Is it safe to use public WiFi without a VPN for banking?",
+        "What is a hash function?",
+    ]
+
+    for i, query in enumerate(queries, 1):
+        print(f"\n{'=' * 60}")
+        print(f"Query {i}: {query}")
+        print(f"Route: {classify_query({'query': query})}")
+        print("-" * 60)
+        result = router.invoke({"query": query})
+        print(result)
+
+
+if __name__ == "__main__":
+    main()
+</code></pre>
+      </div>
+    </details>
+  </section>
+
+  <h2>Where keyword rules go wrong</h2>
+  <p>Both runs routed every question correctly. Real users write in many more ways than three test questions. The routes below come from <code>classify_query</code> alone, so you can check them yourself without a call to a model.</p>
+  <div class="table-wrap">
+      <table>
+        <thead><tr><th>Question</th><th>Rules of</th><th>Route</th><th>Better route</th><th>Why it went wrong</th></tr></thead>
+        <tbody>
+          <tr><td>This stupid app keeps crashing</td><td>Example 2</td><td><code>fraud</code></td><td><code>general</code></td><td>"stupid" contains "upi"</td></tr>
+          <tr><td>Is the meeting room occupied</td><td>Example 2</td><td><code>fraud</code></td><td><code>general</code></td><td>"occupied" contains "upi"</td></tr>
+          <tr><td>Is my HTTPS certificate safe for OTP login</td><td>Example 2</td><td><code>fraud</code></td><td><code>network</code></td><td>The fraud check runs first and sees "otp"</td></tr>
+          <tr><td>Is Wi-Fi at the airport safe</td><td>Example 2</td><td><code>general</code></td><td><code>network</code></td><td>The list has "wifi" but not "wi-fi"</td></tr>
+          <tr><td>Does WhatsApp share my data with Facebook</td><td>Example 1</td><td><code>general</code></td><td><code>privacy</code></td><td>"data" alone is not in the list, only "personal data"</td></tr>
+          <tr><td>I lost ₹5,000 to a fake job offer</td><td>Example 2</td><td><code>general</code></td><td><code>fraud</code></td><td>None of the fraud words appears</td></tr>
+        </tbody>
+      </table>
+    </div>
+  <p>The six cases fall into four groups, and each group has its own fix.</p>
+  <ul>
+    <li><strong>A keyword inside a longer word.</strong> The test <code>word in query</code> finds text anywhere, even inside another word. Match whole words with <code>\b</code> in a regular expression.</li>
+    <li><strong>The order of the checks.</strong> The first true condition wins. Put the most important check first on purpose, as Example 2 does with fraud, and accept that some mixed questions take that path.</li>
+    <li><strong>Spelling variants.</strong> Users write "wifi", "Wi-Fi" and "wi fi". Add the common forms to the list.</li>
+    <li><strong>Missing keywords.</strong> No list covers every way of asking. For open questions, a model that sorts the question understands meaning, at the cost of one call.</li>
+  </ul>
+  <p>The last case is the most serious. A person who just lost ₹5,000 got a two-sentence general answer with no helpline. Keep a list of tricky questions, and run it every time you change the rules.</p>
+
+  <h2>What the two runs teach together</h2>
+  <p>In both runs, the branch did one job. It looked at the question and picked a chain. Each chain then did its own job with its own prompt. That split keeps every prompt short and focused, and it lets you add a new kind of question by adding one chain and one condition.</p>
+  <p>Both runs also showed that a correct route does not make a correct answer. Gemini gave a wrong example, and Ling ignored "one fix" and added emojis. The route decides which prompt runs, and the model still needs checking.</p>
+  <p>The keyword rules worked for the six planned questions and failed for six others. A rule in code is exact, but only for the inputs that you thought of.</p>
+
+  <h2>Two examples, side by side</h2>
+  <div class="table-wrap">
+    <table class="compare" style="--e1:#2f62c8;--e2:#0f8a6a">
+      <thead><tr><th></th><th class="e1">Example 1</th><th class="e2">Example 2</th></tr></thead>
+      <tbody>
+        <tr><td>Chains</td><td><code>privacy_chain</code>, <code>mobile_chain</code>, <code>general_chain</code></td><td><code>fraud_chain</code>, <code>network_chain</code>, <code>general_chain</code></td></tr>
+        <tr><td>Model</td><td>Gemini 3.1 Flash Lite</td><td>Ling 3.0 Flash, through OpenRouter</td></tr>
+        <tr><td>First check</td><td>Privacy words</td><td>Fraud words</td></tr>
+        <tr><td>Routes</td><td colspan="2">All three correct</td></tr>
+        <tr><td>Weak spot in the answers</td><td>A wrong example of a legitimate SMS app</td><td>A missed key fact, extra tips, emojis and markdown</td></tr>
+        <tr><td>Calls to the model</td><td colspan="2">One for each question</td></tr>
+        <tr><td>Same</td><td colspan="2"><code>RunnableBranch</code> with two conditions and a default, and <code>classify_query</code> with two keyword lists</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>When it works and when it does not</h2>
+  <ul>
+    <li><strong>It works</strong> when kinds of input need different handling, such as a different prompt, a different model or different steps.</li>
+    <li><strong>Keyword rules suit</strong> a small and fixed set of words, such as commands or the fields of a form. For open questions in everyday language, use a model that sorts the question.</li>
+    <li><strong>Always give a safe default.</strong> The default chain runs for every input that the rules miss, so it must give a useful answer.</li>
+    <li><strong>Only one chain runs.</strong> That makes a branch a way to save money. Suppose an answer from a large model costs ₹1.50 and one from a small model costs ₹0.10. If 70 of every 100 questions are simple and go to the small model, 1 lakh questions a day cost ₹52,000 instead of ₹1,50,000.</li>
+    <li><strong>Each chain can set its own output form.</strong> A chain whose answers go out by SMS can ask for plain text, as the note in Example 2 showed.</li>
+  </ul>
+  <p><a href="26-reliability.html">Chapter 26</a> will make chains reliable and fast, with retries, streaming and batches.</p>
+
+  <div class="block security">
+    <div class="label">Security lens</div>
+    <p>A router decides which prompt each user reaches, so its rules matter for safety as well as for quality.</p>
+    <ul>
+      <li><strong>Users can steer the route.</strong> Anyone who adds the word "OTP" or "privacy" to a question picks the chain. A route is not an access check, so keep data and tools behind a real check of who the user is.</li>
+      <li><strong>Put fixed facts in code.</strong> The fraud chain asks the model to name <a href="https://cybercrime.gov.in">cybercrime.gov.in</a> and 1930, and Ling did. A prompt is a request, not a guarantee, so add these facts with a function after the chain, as in chapter 24. The same goes for the <a href="https://www.npci.org.in/what-we-do/upi/upi-safety-shield">NPCI fact</a> that a UPI PIN is not required for receiving money.</li>
+      <li><strong>Check permission advice against the rules.</strong> <a href="https://developer.android.com/guide/topics/permissions/default-handlers">Google Play restricts the SMS permissions</a>, <code>SEND_SMS</code> among them, to the default SMS app and a few approved exceptions. An app from Play that asks for <code>SEND_SMS</code> without that role deserves a closer look.</li>
+      <li><strong>Make the default safe.</strong> The fake job victim reached <code>general_chain</code> and got no helpline. In a fraud helpline app, let the default chain also name 1930 and cybercrime.gov.in, so that a missed route still helps the person.</li>
+    </ul>
+  </div>
+
+  <h2>Check yourself</h2>
+  <div class="quiz">
+    <details>
+      <summary><span class="qq">What happens when no condition of a <code>RunnableBranch</code> is true?</span></summary>
+      <div class="ans"><p>The default chain runs. It is the last argument, the one without a condition. A branch without it raises a <code>ValueError</code>, so every input gets an answer.</p></div>
+    </details>
+    <details>
+      <summary><span class="qq">Why did "This stupid app keeps crashing" go to <code>fraud_chain</code>?</span></summary>
+      <div class="ans"><p>The word "stupid" contains "upi", and the test <code>word in query</code> finds text inside other words. A match on whole words with <code>\b</code> fixes it.</p></div>
+    </details>
+    <details>
+      <summary><span class="qq">How many times does <code>classify_query</code> run for "What is a hash function?" in Example 2?</span></summary>
+      <div class="ans"><p>Three times. It runs once for the <code>Route</code> line and once for each of the two conditions, because both are false and the default runs.</p></div>
+    </details>
+    <details>
+      <summary><span class="qq">Why does the order of the conditions matter?</span></summary>
+      <div class="ans"><p>The first true condition picks the chain. "Is my HTTPS certificate safe for OTP login?" has words from both lists, and it went to <code>fraud_chain</code> because the fraud check comes first.</p></div>
+    </details>
+  </div>
+
+  <section class="yourturn">
+    <span class="yt-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Your turn</span>
+    <h2 data-toc="Your turn">Make the router smarter</h2>
+    <p>Improve <code>classify_query</code> in Example 2 so that it matches whole words only. Add "wi-fi" to the network words and "fake job" to the fraud words. Then run the five tricky questions of Example 2 from the table above, and compare the routes.</p>
+    <p>Two optional steps go further. Let a model sort the question with a one-word label, and test it with a fake model that needs no API key. Then make <code>network_chain</code> return plain text without emojis or markdown.</p>
+
+    <div class="hint">
+      <b>Hint. Use word boundaries, then a label in the input</b>
+      <ul class="explain" style="--ex:var(--accent)">
+        <li><code>\b</code> in a regular expression marks the edge of a word, so <code>\bupi\b</code> finds "upi" but not "stupid".</li>
+        <li><code>re.escape(word)</code> makes a word such as "wi-fi" safe to put inside a pattern.</li>
+        <li><code>RunnablePassthrough.assign(label=classifier)</code> from chapter 22 adds the label to the input once, so that the conditions only read it.</li>
+        <li><code>FakeListChatModel</code> from <code>langchain_core.language_models.fake_chat_models</code> replies from a fixed list, which makes a test free and repeatable.</li>
+      </ul>
+    </div>
+
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Show one solution<small>whole words and new keywords</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python"><code>import re
+
+    FRAUD_WORDS = ["otp", "upi", "kyc", "scam", "fake job"]
+    NETWORK_WORDS = ["wifi", "wi-fi", "vpn", "https", "certificate"]
+
+    def has_word(query: str, words: list) -&gt; bool:
+        """True if one of the words appears as a whole word in the query."""
+        return any(re.search(rf"\b{re.escape(word)}\b", query) for word in words)
+
+    def classify_query(input_dict: dict) -&gt; str:
+        query = input_dict["query"].lower()
+        if has_word(query, FRAUD_WORDS):
+            return "fraud"
+        elif has_word(query, NETWORK_WORDS):
+            return "network"
+        return "general"
+
+    tricky = [
+        "This stupid app keeps crashing",
+        "Is the meeting room occupied?",
+        "Is my HTTPS certificate safe for OTP login?",
+        "Is Wi-Fi at the airport safe?",
+        "I lost ₹5,000 to a fake job offer",
+    ]
+    for query in tricky:
+        print(f"{classify_query({'query': query}):8} {query}")</code></pre>
+<pre class="code" data-lang="output"><code>general  This stupid app keeps crashing
+general  Is the meeting room occupied?
+fraud    Is my HTTPS certificate safe for OTP login?
+network  Is Wi-Fi at the airport safe?
+fraud    I lost ₹5,000 to a fake job offer</code></pre>
+        <p>The two false fraud routes are gone, and Wi-Fi and the fake job now reach the right chain. The HTTPS question still goes to fraud, because fraud comes first on purpose. The question about WhatsApp uses the rules of Example 1, so it needs a fix in that file.</p>
+      </div>
+    </details>
+
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Optional, a model that sorts the question<small>tested with fake models</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python"><code>from langchain_core.runnables import RunnableBranch, RunnablePassthrough
+from langchain_core.language_models.fake_chat_models import FakeListChatModel
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+
+parser = StrOutputParser()
+
+# Fake models reply from a fixed list, so that the test needs no API key
+fake_classifier = FakeListChatModel(responses=["general", "Network", "fraud."])
+
+def fake_chain(name):
+    fake = FakeListChatModel(responses=[f"({name} answer)"])
+    return ChatPromptTemplate.from_template("{query}") | fake | parser
+
+fraud_chain = fake_chain("fraud")
+network_chain = fake_chain("network")
+general_chain = fake_chain("general")
+
+classify_prompt = ChatPromptTemplate.from_template(
+    "Sort this question into one group: fraud, network or general. "
+    "Reply with the one word only.\n\nQuestion: {query}"
+)
+classifier = classify_prompt | fake_classifier | parser
+
+def clean_label(input_dict: dict) -&gt; str:
+    """Keep a known label. Anything else becomes general."""
+    label = input_dict["label"].strip().strip(".").lower()
+    return label if label in ("fraud", "network") else "general"
+
+router = RunnablePassthrough.assign(label=classifier) | RunnableBranch(
+    (lambda x: clean_label(x) == "fraud", fraud_chain),
+    (lambda x: clean_label(x) == "network", network_chain),
+    general_chain,
+)
+
+for query in ["This stupid app keeps crashing",
+              "Is Wi-Fi at the airport safe?",
+              "I lost ₹5,000 to a fake job offer"]:
+    print(f"{query} -&gt; {router.invoke({'query': query})}")</code></pre>
+<pre class="code" data-lang="output"><code>This stupid app keeps crashing -&gt; (general answer)
+Is Wi-Fi at the airport safe? -&gt; (network answer)
+I lost ₹5,000 to a fake job offer -&gt; (fraud answer)</code></pre>
+        <p>The classifier sees the whole question, so it needs no keyword list. <code>clean_label</code> accepts only a known label and turns everything else into <code>general</code>, so a reply such as "fraud." or "Network" still works. With a real model, replace each fake with <code>llm</code>. Each question then costs one extra call for the label.</p>
+      </div>
+    </details>
+
+<details class="fold">
+      <summary><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="ft">Optional, plain text for SMS and logs<small>a prompt rule and a function</small></span></summary>
+      <div class="fold-body">
+<pre class="code" data-lang="python"><code>import re
+
+    def plain_text(answer: str) -&gt; str:
+        """Remove emojis and markdown marks, so that the answer suits SMS or a log."""
+        text = re.sub(r"[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F]", "", answer)  # emojis
+        text = re.sub(r"^\s*-{3,}\s*$", "", text, flags=re.M)  # lines of dashes
+        text = re.sub(r"[*#&gt;`]", "", text)  # bold, headings, quotes and code marks
+        text = re.sub(r"[ \t]+", " ", text)  # extra spaces left behind
+        text = re.sub(r"\n\s*\n+", "\n\n", text)  # extra blank lines left behind
+        return "\n".join(line.strip() for line in text.splitlines()).strip()
+
+    network_chain = (
+        ChatPromptTemplate.from_template(
+            "You are a network security engineer. Explain the risk in simple words "
+            "and give one fix. Plain text only. No emojis, no markdown: {query}"
+        )
+        | llm
+        | parser
+        | RunnableLambda(plain_text)
+    )</code></pre>
+<pre class="code" data-lang="output"><code>Is It Safe to Use Public WiFi Without a VPN for Banking?
+
+Short Answer: No, it's not safe.
+
+The Risk in Simple Words
+...
+Bonus Best Practices
+- Use your mobile data (4G/5G) instead of public WiFi for banking — it's much harder to intercept
+...</code></pre>
+        <p>The output above comes from <code>plain_text</code> on the real WiFi answer of Example 2. All 9 emojis, the lines of dashes and the marks are gone. The answer is still long, so the prompt rule does the bigger part of the work. Add <code>RunnableLambda</code> to the imports. The pattern covers the common emojis, not every one.</p>
+      </div>
+    </details>
+  </section>
+
+  <h2>Key terms at a glance</h2>
+  <div class="table-wrap">
+      <table class="kw">
+        <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td>Branch</td><td>A step that checks each input and sends it to the chain that suits it best.</td></tr>
+          <tr><td><code>RunnableBranch</code></td><td>The LangChain runnable that takes pairs of a condition and a chain, and one default chain at the end.</td></tr>
+          <tr><td>Condition</td><td>A small function that returns <code>True</code> or <code>False</code> for an input.</td></tr>
+          <tr><td>Default chain</td><td>The chain that runs when no condition is true.</td></tr>
+          <tr><td>Router</td><td>The part of a program that decides which path an input takes.</td></tr>
+          <tr><td>Keyword rule</td><td>A condition that looks for listed words in the input.</td></tr>
+          <tr><td>Word boundary</td><td><code>\b</code> in a regular expression, the edge of a word, so that a match covers whole words only.</td></tr>
+          <tr><td>Classifier</td><td>A model call that sorts an input into one of a few labels.</td></tr>
+          <tr><td>Fake model</td><td>A stand-in model, such as <code>FakeListChatModel</code>, that replies from a fixed list for tests.</td></tr>
+          <tr><td>Plain text</td><td>Text without markdown marks or emojis, safe for SMS, logs and older screens.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+</article>
+</main>
+
+<script src="../../assets/js/site.js?v=20261223"></script>
+</body>
+</html>
